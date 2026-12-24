@@ -1,0 +1,427 @@
+{
+ "schemaVersion": 1,
+ "time": "2026-12-25T02:44:40",
+ "split": "dev",
+ "origin": "synthetic",
+ "mode": "oracle",
+ "versions": {
+  "worker": "e66fcc7f3a94318a",
+  "theory": "03972342071ae9cd",
+  "contracts": "0e28b2536ced31bb",
+  "scorer": "2ab3cf57d4fe1f54",
+  "songs": "aade025731a9fa28"
+ },
+ "models": {},
+ "notes": [
+  "Oracle: the engine was handed the true notes and beats. This shows naming mistakes only and decides no gate."
+ ],
+ "failed": {},
+ "gates": [
+  {
+   "measure": "root",
+   "title": "Root, at or above BTC",
+   "verdict": "NOT A GATE",
+   "why": "no btc result"
+  },
+  {
+   "measure": "sevenths",
+   "title": "Sevenths, at or above BTC",
+   "verdict": "NOT A GATE",
+   "why": "no btc result"
+  },
+  {
+   "measure": "tetrads",
+   "title": "Tetrads, at or above BTC",
+   "verdict": "NOT A GATE",
+   "why": "no btc result"
+  },
+  {
+   "measure": "top3",
+   "title": "Full label among the top three readings, 80%",
+   "all": {
+    "fern": 0.9905177997547554,
+    "needed": 0.8,
+    "pass": true
+   },
+   "byLens": {
+    "jazz": {
+     "fern": 0.9869389039105393,
+     "needed": 0.8,
+     "pass": true
+    },
+    "prog": {
+     "fern": 1.0,
+     "needed": 0.8,
+     "pass": true
+    },
+    "math": {
+     "fern": 0.9713350130758719,
+     "needed": 0.8,
+     "pass": true
+    },
+    "pop": {
+     "fern": 1.0,
+     "needed": 0.8,
+     "pass": true
+    }
+   },
+   "verdict": "NOT A GATE"
+  },
+  {
+   "measure": "bass",
+   "title": "Bass note of the combined chord, 85%",
+   "all": {
+    "fern": 0.9916397623496613,
+    "needed": 0.85,
+    "pass": true
+   },
+   "byLens": {
+    "jazz": {
+     "fern": 0.973730888924053,
+     "needed": 0.85,
+     "pass": true
+    },
+    "prog": {
+     "fern": 1.0,
+     "needed": 0.85,
+     "pass": true
+    },
+    "math": {
+     "fern": 0.9903970994143048,
+     "needed": 0.85,
+     "pass": true
+    },
+    "pop": {
+     "fern": 1.0,
+     "needed": 0.85,
+     "pass": true
+    }
+   },
+   "verdict": "NOT A GATE"
+  },
+  {
+   "measure": "accepted",
+   "title": "Labels a reviewing musician accepts at Deep detail, 75%",
+   "verdict": "NOT A GATE",
+   "why": "needs a person to review the labels"
+  }
+ ],
+ "systems": {
+  "fern": {
+   "all": {
+    "seconds": 281.7595000000004,
+    "root": 0.9564096330381047,
+    "sevenths": 0.9627253496698135,
+    "seventhsCoverage": 0.771445860742938,
+    "tetrads": 0.9429293422227105,
+    "top1": 0.9696986259558238,
+    "top3": 0.9905177997547554,
+    "exact1": 0.9292027420548371,
+    "exact3": 0.9796354692565821,
+    "bass": 0.9916397623496613,
+    "rootAny": 0.9999957410486602
+   },
+   "songCount": 4,
+   "byLens": {
+    "jazz": {
+     "seconds": 66.7555,
+     "root": 0.9608227037472568,
+     "sevenths": 0.9813190038801795,
+     "seventhsCoverage": 0.699164862820292,
+     "tetrads": 0.9608227037472568,
+     "top1": 0.973888293848447,
+     "top3": 0.9869389039105393,
+     "exact1": 0.9477720936851646,
+     "exact3": 0.9869389039105393,
+     "bass": 0.973730888924053,
+     "rootAny": 0.9999820239530826
+    },
+    "prog": {
+     "seconds": 71.0003,
+     "root": 0.8638498710568828,
+     "sevenths": 0.8854987514037821,
+     "seventhsCoverage": 0.5944679106989688,
+     "tetrads": 0.8638498710568828,
+     "top1": 1.0,
+     "top3": 1.0,
+     "exact1": 0.8638498710568828,
+     "exact3": 0.9765437610826996,
+     "bass": 1.0,
+     "rootAny": 1.0
+    },
+    "math": {
+     "seconds": 62.7874,
+     "root": 1.0,
+     "sevenths": 0.9550946937414658,
+     "seventhsCoverage": 0.8502963970478153,
+     "tetrads": 0.9395069711438919,
+     "top1": 0.891784020360773,
+     "top3": 0.9713350130758719,
+     "exact1": 0.891784020360773,
+     "exact3": 0.9490248043397242,
+     "bass": 0.9903970994143048,
+     "rootAny": 1.0
+    },
+    "pop": {
+     "seconds": 81.2163,
+     "root": 1.0,
+     "sevenths": 1.0,
+     "seventhsCoverage": 0.9246148864205829,
+     "tetrads": 1.0,
+     "top1": 1.0,
+     "top3": 1.0,
+     "exact1": 1.0,
+     "exact3": 1.0,
+     "bass": 1.0,
+     "rootAny": 1.0
+    }
+   },
+   "byTier": {
+    "0": {
+     "seconds": 1.6,
+     "root": 1.0,
+     "sevenths": 1.0,
+     "seventhsCoverage": 1.0,
+     "tetrads": 1.0,
+     "top1": 1.0,
+     "top3": 1.0,
+     "exact1": 1.0,
+     "exact3": 1.0,
+     "bass": null,
+     "rootAny": 1.0
+    },
+    "1": {
+     "seconds": 76.12060000000001,
+     "root": 0.8948865353136994,
+     "sevenths": 0.9085882898134049,
+     "seventhsCoverage": 0.6945360388646437,
+     "tetrads": 0.8948865353136994,
+     "top1": 1.0,
+     "top3": 1.0,
+     "exact1": 0.8948865353136994,
+     "exact3": 1.0,
+     "bass": 1.0,
+     "rootAny": 1.0
+    },
+    "2": {
+     "seconds": 70.19650000000001,
+     "root": 0.9514391743178079,
+     "sevenths": 1.0,
+     "seventhsCoverage": 0.6837990498101756,
+     "tetrads": 0.9514391743178079,
+     "top1": 1.0,
+     "top3": 1.0,
+     "exact1": 0.9514391743178079,
+     "exact3": 0.9762751704144793,
+     "bass": 1.0,
+     "rootAny": 1.0
+    },
+    "3": {
+     "seconds": 119.82719999999998,
+     "root": 0.9927236887785079,
+     "sevenths": 0.9681448540488083,
+     "seventhsCoverage": 0.8564850050739734,
+     "tetrads": 0.9610263779842977,
+     "top1": 0.9287498998557924,
+     "top3": 0.9777037266997813,
+     "exact1": 0.9287498998557924,
+     "exact3": 0.9660135595257173,
+     "bass": 0.9804535197350855,
+     "rootAny": 0.9999899855792342
+    },
+    "4": {
+     "seconds": 14.015199999999993,
+     "root": 1.0,
+     "sevenths": 1.0,
+     "seventhsCoverage": 0.8749928648895487,
+     "tetrads": 1.0,
+     "top1": 1.0,
+     "top3": 1.0,
+     "exact1": 1.0,
+     "exact3": 1.0,
+     "bass": 1.0,
+     "rootAny": 1.0
+    }
+   },
+   "byLane": {
+    "bass": {
+     "seconds": 280.1595000000001,
+     "bassNote": 0.9720459238398124
+    },
+    "guitar": {
+     "seconds": 266.8795000000003,
+     "root": 0.9452056077742946,
+     "sevenths": 0.944405582795001,
+     "seventhsCoverage": 0.6883260048074126,
+     "tetrads": 0.9209545881193567,
+     "top1": 0.9396165685262444,
+     "top3": 0.9658415127426417
+    },
+    "other": {
+     "seconds": 152.21660000000003,
+     "root": 0.9608531526784855,
+     "sevenths": 0.9828882559727579,
+     "seventhsCoverage": 0.7994804771621489,
+     "tetrads": 0.9608531526784855,
+     "top1": 0.9890590119605879,
+     "top3": 1.0
+    },
+    "piano": {
+     "seconds": 210.75920000000025,
+     "root": 0.8940463808934553,
+     "sevenths": 0.9057694453225233,
+     "seventhsCoverage": 0.8165375461664306,
+     "tetrads": 0.885722663589537,
+     "top1": 0.9114577204696162,
+     "top3": 0.9238571791883814
+    }
+   },
+   "boundaries": {
+    "seg": 0.9777625954049464,
+    "overseg": 0.9777625954049464,
+    "underseg": 0.9919417091526638,
+    "hitF": 0.9649833769680061,
+    "hitPrecision": 0.9453486319419051,
+    "hitRecall": 0.9884800126867607,
+    "trueChords": 165,
+    "namedChords": 173
+   },
+   "labelsOutsideVocabulary": {}
+  }
+ },
+ "songs": {
+  "dev-jazz-1": {
+   "lens": "jazz",
+   "lanesMissing": [],
+   "lanesInvented": [],
+   "beats": null,
+   "separation": null,
+   "notes": null,
+   "scores": {
+    "fern": {
+     "seconds": 66.7555,
+     "root": 0.9608227037472568,
+     "sevenths": 0.9813190038801795,
+     "seventhsCoverage": 0.699164862820292,
+     "tetrads": 0.9608227037472568,
+     "top1": 0.973888293848447,
+     "top3": 0.9869389039105393,
+     "exact1": 0.9477720936851646,
+     "exact3": 0.9869389039105393,
+     "bass": 0.973730888924053,
+     "rootAny": 0.9999820239530826
+    }
+   }
+  },
+  "dev-math-1": {
+   "lens": "math",
+   "lanesMissing": [],
+   "lanesInvented": [],
+   "beats": null,
+   "separation": null,
+   "notes": null,
+   "scores": {
+    "fern": {
+     "seconds": 62.7874,
+     "root": 1.0,
+     "sevenths": 0.9550946937414658,
+     "seventhsCoverage": 0.8502963970478153,
+     "tetrads": 0.9395069711438919,
+     "top1": 0.891784020360773,
+     "top3": 0.9713350130758719,
+     "exact1": 0.891784020360773,
+     "exact3": 0.9490248043397242,
+     "bass": 0.9903970994143048,
+     "rootAny": 1.0
+    }
+   }
+  },
+  "dev-pop-1": {
+   "lens": "pop",
+   "lanesMissing": [],
+   "lanesInvented": [],
+   "beats": null,
+   "separation": null,
+   "notes": null,
+   "scores": {
+    "fern": {
+     "seconds": 81.2163,
+     "root": 1.0,
+     "sevenths": 1.0,
+     "seventhsCoverage": 0.9246148864205829,
+     "tetrads": 1.0,
+     "top1": 1.0,
+     "top3": 1.0,
+     "exact1": 1.0,
+     "exact3": 1.0,
+     "bass": 1.0,
+     "rootAny": 1.0
+    }
+   }
+  },
+  "dev-prog-1": {
+   "lens": "prog",
+   "lanesMissing": [],
+   "lanesInvented": [],
+   "beats": null,
+   "separation": null,
+   "notes": null,
+   "scores": {
+    "fern": {
+     "seconds": 71.0003,
+     "root": 0.8638498710568828,
+     "sevenths": 0.8854987514037821,
+     "seventhsCoverage": 0.5944679106989688,
+     "tetrads": 0.8638498710568828,
+     "top1": 1.0,
+     "top3": 1.0,
+     "exact1": 0.8638498710568828,
+     "exact3": 0.9765437610826996,
+     "bass": 1.0,
+     "rootAny": 1.0
+    }
+   }
+  }
+ },
+ "confidence": {
+  "solid": {
+   "share": 0.7054125947838484,
+   "root": 0.97090613800692,
+   "top1": 0.9630915586745,
+   "top3": 0.9926050291637967
+  },
+  "likely": {
+   "share": 0.28081182710786984,
+   "root": 0.917855346341192,
+   "top1": 0.9848094194490998,
+   "top3": 0.9848094194490998
+  },
+  "unsure": {
+   "share": 0.013775578108280272,
+   "root": 1.0,
+   "top1": 1.0,
+   "top3": 1.0
+  }
+ },
+ "heardNotes": {},
+ "comparison": {},
+ "timings": {},
+ "evidenceMade": {},
+ "workerWarnings": {},
+ "choices": [
+  "Every measure is weighted by duration and pooled over songs, so a long chord counts more than a short one.",
+  "Root, sevenths and tetrads are mir_eval's own functions, unchanged, against the main label only (no alternates).",
+  "The bass is removed from both labels before those three. mir_eval otherwise adds the bass to the chord's notes, which would mark a model with no slash chords wrong twice. The bass has its own gate.",
+  "mir_eval's tetrads looks inside one octave, so 9ths, 11ths and 13ths reduce to the seventh chord below them: C13, C7b9 and C7 score the same. Two exceptions keep an altered fifth: 7b5 and 7alt.",
+  "Sevenths ignores time where the true chord is not major, minor, maj7, 7, m7 or N.C. The share of time it covers is reported.",
+  "Full label means root, chord type and bass all agree with the label or one of its alternates.",
+  "Top three is the main reading plus the first two alternates. A fourth reading is never looked at.",
+  "A gap in a chart counts as N.C. N.C. against N.C. is right; N.C. against a chord is wrong.",
+  "Bass is the bass of the main reading. Time where the truth is N.C. is left out, since it has no bass.",
+  "X (a chord the model cannot name) and any label outside the 43 chord types are never right as a full label. On root, sevenths and tetrads mir_eval decides, unchanged: X is wrong over every chord, and over N.C. it counts for root only. The same code reads Fern Chord's labels, which have no X.",
+  "Instrument lanes ignore inversion: a guitar's C/E counts as C. The bass lane is right when it shows the note being played or stays on the chord's bass.",
+  "Lanes where the truth has only a melody are not scored.",
+  "Boundaries: repeats of the same chord are merged first, then mir_eval's segmentation scores and a hit rate within 0.25 s."
+ ],
+ "secondsTaken": 0.9
+}

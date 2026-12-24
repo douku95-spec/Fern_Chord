@@ -1,0 +1,86 @@
+.rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  height: 100dvh;
+  padding: var(--space-2) var(--space-1);
+  border-right: var(--border-hair);
+}
+
+.mark {
+  width: 3rem;
+  height: 3.375rem;
+  color: var(--primary);
+}
+
+.mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-half);
+  width: 4rem;
+  height: 3.5rem;
+  border-radius: var(--radius-panel);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.item[aria-disabled="true"] {
+  cursor: default;
+}
+
+.theme {
+  margin-top: auto;
+  color: var(--text);
+}
+
+.theme:hover {
+  background: var(--surface);
+}
+
+@media (max-width: 719px) {
+  .rail {
+    position: static;
+    flex-direction: row;
+    gap: 0;
+    height: auto;
+    padding: var(--space-half) var(--space-1);
+    border-right: 0;
+    border-bottom: var(--border-hair);
+  }
+
+  .mark {
+    width: 2.25rem;
+    height: 2.5rem;
+    margin-right: auto;
+  }
+
+  .places {
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .item {
+    width: 3.75rem;
+    height: 3.25rem;
+  }
+
+  .theme {
+    margin-top: 0;
+  }
+}

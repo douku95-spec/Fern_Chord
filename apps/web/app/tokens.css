@@ -1,0 +1,129 @@
+/*
+ * Fern Chord design tokens. Names say the job, comments say the PRD name.
+ * scripts/contrast.ts reads this file: keep theme colours as six-digit hex.
+ */
+
+:root {
+  /* Type: Fraunces for headings, Inter for the interface, JetBrains Mono for timecodes and note names. */
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-ui: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --type-chord-hero: 480 3.75rem/1 var(--font-display);
+  --type-title: 520 1.75rem/1.15 var(--font-display);
+  --type-heading: 560 1.0625rem/1.3 var(--font-display);
+  --type-body: 400 0.9375rem/1.55 var(--font-ui);
+  --type-label: 550 0.875rem/1.3 var(--font-ui);
+  --type-small: 450 0.8125rem/1.4 var(--font-ui);
+  --type-chord-lg: 620 1.5rem/1 var(--font-ui);
+  --type-chord-md: 600 1.0625rem/1 var(--font-ui);
+  --type-time: 500 0.8125rem/1.3 var(--font-mono);
+  --type-note: 500 0.75rem/1 var(--font-mono);
+
+  /* Spacing: multiples of 8, with one half step for gaps inside a control. */
+  --space-half: 0.25rem;
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --space-5: 2.5rem;
+  --space-6: 3rem;
+
+  /* Shape. A leaf is broad at top left and bottom right, and pointed at its base (bottom left) and tip. */
+  --radius-panel: 12px;
+  --radius-round: 999px;
+  --radius-leaf: 18px 4px 18px 4px;
+  --radius-leaf-lg: 32px 6px 32px 6px;
+  --radius-leaf-sm: 8px 2px 8px 2px;
+  --border-hair: 1px solid var(--line);
+  --border-control: 1px solid var(--line-strong);
+  --border-unsure: 2px dashed var(--warm);
+
+  /* Motion: growth from the base, 150 to 250 ms. */
+  --motion-quick: 150ms;
+  --motion-grow: 200ms;
+  --motion-unfurl: 250ms;
+  --ease-grow: cubic-bezier(0.2, 0.75, 0.25, 1);
+
+  /* Smallest comfortable target. */
+  --target: 2.5rem;
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0e1512; /* Forest night */
+  --surface: #16201b; /* Loam */
+  --raised: #202d26;
+  --text: #ecf1ea; /* Birch */
+  --text-muted: #a7b5ab;
+  --primary: #5db075; /* Fern */
+  --on-primary: #0e1512;
+  --primary-soft: #1c3527;
+  --live: #c6f26b; /* Spore glow */
+  --warm: #e9a23b; /* Amber sap */
+
+  --line: #2a382f;
+  --line-strong: #718578;
+  --focus: #ecf1ea;
+  --root-line: #ad906c;
+  --wave: #64786b;
+  --wave-played: #b6c4b9;
+
+  --fn-tonic: #41bae4; /* Kingfisher */
+  --fn-tonic-fill: #20454b;
+  --fn-subdominant: #8a82e9; /* Bluebell */
+  --fn-subdominant-fill: #363b55;
+  --fn-dominant: #d168a7; /* Foxglove */
+  --fn-dominant-fill: #47333f;
+  --fn-other: #c6cdc4; /* Lichen */
+  --fn-other-fill: #2b352f;
+
+  --glow: 0 0 14px rgb(198 242 107 / 0.45);
+  --shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  --grain: none;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f5f1e6; /* Herbarium paper */
+  --surface: #ece6d6; /* Pressed leaf */
+  --raised: #fbf9f2;
+  --text: #17261e; /* Ink green */
+  --text-muted: #4c5a50;
+  --primary: #2f6f4a; /* Deep fern */
+  --on-primary: #fbf9f2;
+  --primary-soft: #d3dfca;
+  --live: #4e6a0c; /* Moss */
+  --warm: #8f5200; /* Resin */
+
+  --line: #d5cdb9;
+  --line-strong: #7a7866;
+  --focus: #17261e;
+  --root-line: #7d5f3c;
+  --wave: #87897a;
+  --wave-played: #3f4f44;
+
+  --fn-tonic: #1b6fc2;
+  --fn-tonic-fill: #cddbe5;
+  --fn-subdominant: #4f2fa3;
+  --fn-subdominant-fill: #d7cee0;
+  --fn-dominant: #6b0f2e;
+  --fn-dominant-fill: #dfcccb;
+  --fn-other: #787c70;
+  --fn-other-fill: #dfded5;
+
+  --glow: none;
+  --shadow: 0 8px 24px rgb(60 50 20 / 0.18);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .3 0 0 0 0 .16 0 0 0 .16 -.03'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-quick: 0ms;
+    --motion-grow: 0ms;
+    --motion-unfurl: 0ms;
+  }
+}

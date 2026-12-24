@@ -1,0 +1,50 @@
+[project]
+name = "fern-worker"
+version = "0.1.0"
+description = "Turns an MP3 or WAV into the evidence file the theory engine reads"
+requires-python = "==3.11.*"
+dependencies = [
+  "torch==2.9.1",
+  "torchaudio==2.9.1",
+  "numpy",
+  "scipy",
+  "soxr",
+  "soundfile",
+  "librosa",
+  "imageio-ffmpeg==0.8.2",
+  "beat-this==1.1.0",
+  "lv-chordia==1.1.0",
+  "demucs==4.1.0",
+  "basic-pitch==0.4.0",
+  "onnxruntime",
+  "safetensors",
+  "pyyaml",
+  "setuptools<81",  # resampy still imports pkg_resources
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["fern_worker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv]
+# basic-pitch asks for TensorFlow on Python 3.11; its ONNX model does not need it.
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+override-dependencies = ["tensorflow ; sys_platform == 'never'"]
+
+[[tool.uv.index]]
+name = "pytorch"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch" }
+torchaudio = { index = "pytorch" }

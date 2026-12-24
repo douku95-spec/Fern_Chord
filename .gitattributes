@@ -1,0 +1,11 @@
+# The benchmark checks files by their hash, so line endings must survive a checkout.
+* text=auto eol=lf
+*.png binary
+*.flac binary
+*.wav binary
+*.mp3 binary
+*.onnx binary
+*.pt binary
+*.wasm binary
+*.ttf binary
+*.woff2 binary

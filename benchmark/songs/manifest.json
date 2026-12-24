@@ -1,0 +1,201 @@
+{
+ "songs": {
+  "dev-jazz-1": {
+   "audio": {
+    "mix.wav": "576921241a84ef5d6bd8c5ff3f9d2f9b46e303fd5b713caf6e39938be059e851",
+    "stems/bass.flac": "0da08e90fbed9ef37fc45f0eebe2f6106c0837cc6bec3e29b623711b3e43aab5",
+    "stems/drums.flac": "a12804e3b65ac663b221b81f68c4ae516c3a120e1d7db15e44c174a117134d79",
+    "stems/guitar.flac": "d0291966d9d5ac4706728daa11025cbf03ed6ebb0e803c2cb8c14e9a38e948ed",
+    "stems/other.flac": "6b7e68c9aa61c88cbbf94621e4163bce3bd58ded0fc9209ce8b2db6b365d0e7b",
+    "stems/piano.flac": "60409c49491ac20d352936e3bed8b6de0220084e01370d263e010b5bf489f39e"
+   },
+   "lens": "jazz",
+   "seconds": 66.8,
+   "seed": 1101,
+   "split": "dev",
+   "truth": "3c3c4395325994b5451ff6d2eedb2db42396d30dd2bec3bc6fd0b7339fafc3cf"
+  },
+  "dev-math-1": {
+   "audio": {
+    "mix.wav": "e31e48920aaa48f089fe1cbe35975429ff3e09c9dae2883eefae24c7c2798237",
+    "stems/bass.flac": "1d0e37b2fb64a26c5315ff33bce7729c000f6f9336affc519b1a086ab2bcbf8a",
+    "stems/drums.flac": "4e1f3d05e8acaeb47363197a131c04d327240f1c4e9a58199df0408709e529ea",
+    "stems/guitar.flac": "688913c16d758b683f12c8950bd0f640e4d552a677d73989b273892157f0ed82",
+    "stems/piano.flac": "1a74add88710c7abaa5bd2d6bd764eca75f70a92768de07957b6a0c6c82c4d7d"
+   },
+   "lens": "math",
+   "seconds": 62.8,
+   "seed": 1303,
+   "split": "dev",
+   "truth": "3f24ea19a2cd29bf24e9914a2635dced8aa12c2696fa215c6d5094349cb672d2"
+  },
+  "dev-pop-1": {
+   "audio": {
+    "mix.wav": "d3f3165d8574184f993c4ad42685cf688431afbc91eb285bb2a021171ce973b5",
+    "stems/bass.flac": "668efe400e8fd66868a7e1e77b008d11b5c6b5618d25803fc479871e4cfb2582",
+    "stems/drums.flac": "986923d32a516185b4768c07cc6d23d4b07e2fd2fd0092e1b4d381a2859ddcb5",
+    "stems/guitar.flac": "5a102742f86b62725cc6349a04b6faff900ce05aa579308f337dd8367cada168",
+    "stems/other.flac": "120900589d90324d3a60d5117d1e0976761c7d71276d273ca2e4ec0e7d8d207c",
+    "stems/piano.flac": "9f9c9216aa4099bf5d02c304836d0a2d023ca8d10d19b04b32ecae83e82ed175",
+    "stems/vocals.flac": "505da7473a3774b8d9f5e1a1fb76eb1e97614af68f1f36ef4ab904eb80c1cd36"
+   },
+   "lens": "pop",
+   "seconds": 81.2,
+   "seed": 1404,
+   "split": "dev",
+   "truth": "2103674253ebd7785ecb324466e978a4e59126883c08a00b355384f520111c6d"
+  },
+  "dev-prog-1": {
+   "audio": {
+    "mix.wav": "24595154b7ffec2222b397b210e248fd72c792fb969bc4728d0ceba1550c8ebf",
+    "stems/bass.flac": "b103eb5983ca6c99974a89d345b874fe3bbe017412cc59f0ba53859d60de7061",
+    "stems/drums.flac": "81eddf733d739a03d61b5de64c205eacda6b76e808effed8dc752afb9e40793c",
+    "stems/guitar.flac": "582b961c0bd9863d1d109a03d358c7f7c1c8420d8b1491788e5a9ba652f81287",
+    "stems/other.flac": "4b79f68fda6de50279409e598f662fed8c715251d03f31f81b60a833c545136f"
+   },
+   "lens": "prog",
+   "seconds": 71.0,
+   "seed": 1202,
+   "split": "dev",
+   "truth": "b27704efadaf297e2ca013b644233911f6af90756a144e9e77b77d2f336b93af"
+  },
+  "test-jazz-1": {
+   "audio": {
+    "mix.wav": "bbd8cd166a1ff2600c11566d61f34670073c8d1e4903984a92044d71a3e2cd46",
+    "stems/bass.flac": "3b4278223f9a62312b87f0a7bacea8e72dad475c8459875f06c566052edcaa9f",
+    "stems/drums.flac": "359808234d0179a4f0662cc9e6a982d6fb44c5313ed80b50439b4552409f30da",
+    "stems/guitar.flac": "c2b2d7c4ab3d7278f1cb01f636f9b4edd996604193f773db9577418a46ca2e49",
+    "stems/other.flac": "50599837c73b3dff37742b9a7c93c9fc0eefd8c179a108e4cdd79424423f9275",
+    "stems/piano.flac": "39d2485e824831ccf6afac65aebad2d1454130d3df2ea6730e91ae85233c5608"
+   },
+   "lens": "jazz",
+   "seconds": 75.2,
+   "seed": 2101,
+   "split": "test",
+   "truth": "a537e980e3135c9183db2b9a3bfdb757f13c56451d8bcf0d4130cc7c2bb1a700"
+  },
+  "test-jazz-2": {
+   "audio": {
+    "mix.wav": "5df6cf6cd7d2ca8d8610b913959e4a2d17cc05c023b54ea189a3d91d0d12ba4f",
+    "stems/bass.flac": "3bfbdd414842df1ba615967c8ee3cc5e3363cc8f67006910ff2006c1ba9a0db3",
+    "stems/drums.flac": "e778f9f6601066ddc4890825ab1f5c8c45a50b80e724b7db0111c99b6ad0b38a",
+    "stems/guitar.flac": "431744ca3de3a5514498e7ee05bec864476d4b76254726808a570e7da9121e52",
+    "stems/other.flac": "ae38b04993604d284a422e4020baf667887b5452ea50b76319b0dc06fb8bc6b8",
+    "stems/piano.flac": "fd61a12c1d54399f20053e30ee4b44c171cb2de3d759b7f70fe6b5bde5f4a0a9"
+   },
+   "lens": "jazz",
+   "seconds": 72.3,
+   "seed": 2102,
+   "split": "test",
+   "truth": "5ff89c5e83bddd663a01df91a51e69f358831ef013fd0f6fb0131ba771cc06fa"
+  },
+  "test-math-1": {
+   "audio": {
+    "mix.wav": "b788a07bd0144c5f0d810ba0a7281aa280e07787cd798784539070260ce51990",
+    "stems/bass.flac": "d91930e4b468bc55d6f1fb83d8c53105563f5e064fc1d37f53c27198489da5f4",
+    "stems/drums.flac": "babe75ef70df8a3caae44c82276d0c8ccd90eb0c3ad0436ce9e8099101b12805",
+    "stems/guitar.flac": "de092ca15b76d8a4210ee755123d09b816e075cb26a7ab8bc3311eaa456b0674",
+    "stems/other.flac": "4fdc57090827b07a68c0e1d1cfd28cd49dfa12b78a8160644ebd8a0a33a76d4a"
+   },
+   "lens": "math",
+   "seconds": 77.1,
+   "seed": 2301,
+   "split": "test",
+   "truth": "5312a6655e23cd33ba70509972fb5bf9802f55b913557b9783a2e60bd0f58872"
+  },
+  "test-math-2": {
+   "audio": {
+    "mix.wav": "b4ecb17ea3c063a74fe3ae85dcc43f8942c6337fb550e19032d904f19324dd6c",
+    "stems/bass.flac": "af5295ab8bf5f32a85a461599fd86361f3b0d45d05d132e207bdde6173bfca7e",
+    "stems/drums.flac": "00201a6dd0a7877ae1761fbd3e037cda3fb731d2b225bd3ff8231232e785c742",
+    "stems/guitar.flac": "ce048e1e06a62e6fa1ee34b5755146df67377e3d1d91674a8d7248ed5fe369bf",
+    "stems/piano.flac": "6d13ba4ef66621bd80bc15d3d03585ffb32b92eb9ae3ab5553e9bd0687b39c45"
+   },
+   "lens": "math",
+   "seconds": 79.5,
+   "seed": 2302,
+   "split": "test",
+   "truth": "bc06d1f9de3bd2a158024e5a363718ac837577da266b291ea808a3312d83ff0d"
+  },
+  "test-pop-1": {
+   "audio": {
+    "mix.wav": "1027cdd0f7e383fe495efe7d612c54aa861724cc343fa9c6dc74a387de9dee41",
+    "stems/bass.flac": "35a38fb0a985c48f015c72f62e35ca0425680b3f26b6005d80de61a49ae6d0a8",
+    "stems/drums.flac": "86446f4daf9b0cfa30130aff62400a7b64c8301243c672821b532a832d3ee321",
+    "stems/guitar.flac": "a1c72ebb79aae83caa8ff8e3cc6aef2c03ce023bcd403b388c877bb6863cee29",
+    "stems/other.flac": "a66bb698be6378a1093beff91363be81fdb306d7880d69a4a55c871ed994ca40",
+    "stems/piano.flac": "6a63c6fec41680b1403fa690c5fb4ec9acd97de9b70bfca554fde969c5bad97e",
+    "stems/vocals.flac": "ff80ae721d5f4c8dc80298ea54d0e8203b74b26e55fb04e2f9eb6271deb94f66"
+   },
+   "lens": "pop",
+   "seconds": 84.4,
+   "seed": 2401,
+   "split": "test",
+   "truth": "2ea9cb704ae9456735c0ce1cd51ae8b8179c51d59b253a6a7f65fc7061e99299"
+  },
+  "test-pop-2": {
+   "audio": {
+    "mix.wav": "b49a2e3d1ab99af4a1b49fd6a8b4a2a352f10a9aef956c0d236aa4aa778feb5c",
+    "stems/bass.flac": "7048fa846ac33008d0ffb251bc0d2eeb1fba228a0528d745d1455cbf94ad2aca",
+    "stems/drums.flac": "12a6c9c32d1b059bd47e5ec78bd452063ba4cf26c0c15ca5552c70f2b93d84e9",
+    "stems/guitar.flac": "a8593ec709b3bd764a2761a1774b28dd35df2fda33c0e6fb7bade16160e03624",
+    "stems/other.flac": "3cf6aabb49344fcee1257ecc4408105cd9a8ac04e082eadff93542bb8c9f0094",
+    "stems/piano.flac": "27bc04ad1b7c380145cd5c33ed115a5ce24b4c305eff8bcbb445c7bdc0482cf4",
+    "stems/vocals.flac": "5dedbc65b34ac5d143a8fb9bea95544e4ce4285c0966df6e91baaf40f6776d03"
+   },
+   "lens": "pop",
+   "seconds": 81.8,
+   "seed": 2402,
+   "split": "test",
+   "truth": "b06bec28f10565088e049e6f888796af93a87e4296fcf1c327d313aff3445b28"
+  },
+  "test-prog-1": {
+   "audio": {
+    "mix.wav": "26a112355089f56f3bf406cf4f4418188d1292d445e7839a3fec63c8ab77c009",
+    "stems/bass.flac": "7715a95cbe1845118b931f045fa7da587d399946dccb6de8637d3a23f425e282",
+    "stems/drums.flac": "d89405ef53a4651fcd7efaa71b2dfbb3676b7dda68df3cb418884b019e6d6684",
+    "stems/guitar.flac": "6962c2132373e17c271c38d90906ebf5e9a1ece9f89729c327363fb2dda82885",
+    "stems/other.flac": "aee88a44980b198fe94d908554da6728b93cbadad6f078992f20f1c217494f66"
+   },
+   "lens": "prog",
+   "seconds": 89.8,
+   "seed": 2201,
+   "split": "test",
+   "truth": "eb2b59958d580f79b8b4ebe4bb8ed8952767bca837cc8a0fb0d289b26d56672e"
+  },
+  "test-prog-2": {
+   "audio": {
+    "mix.wav": "bbe7618694c3db9cbc5bec7b5105d83fa2274ad4ff6ce6564f799918f662f902",
+    "stems/bass.flac": "3f4b1266c425aa718bf2f587517dce287ae4a09b0a29413b9ea5d5312d531596",
+    "stems/drums.flac": "fe13d12df7ef735e8f52d6b681ca2e009637277317e69c7051665e2f8a62a2e6",
+    "stems/guitar.flac": "686cb61b7339b4de79f509c44076d505e689aefaf5eb0d677b8b2102eb3f3c60",
+    "stems/other.flac": "0b1448584f8ab58b12a4db0bd50c153a0a16ba34db12ad04d3be155b2db30475",
+    "stems/piano.flac": "b8d416ac7de8c25eace2d3ac59fd65156f11d31e9b0480ace9abad4dfc78d4d1"
+   },
+   "lens": "prog",
+   "seconds": 73.3,
+   "seed": 2202,
+   "split": "test",
+   "truth": "cf0adfa415e9143269a46031fee839fa90db8a6b3e0ca81f8cb6ce23270b6c15"
+  },
+  "timing-1": {
+   "audio": {
+    "mix.wav": "cdaef019d658c7cce29d1baca4f8037f0e2becee7a61963a1d543e8a3ab10229"
+   },
+   "lens": "pop",
+   "seconds": 240.3,
+   "seed": 9001,
+   "split": "timing",
+   "truth": "f3508c97cc8d8660aa37555b9ee8aebeafad0fa56949e275bb362202c8dfc7ec"
+  }
+ },
+ "soundfont": {
+  "file": "MuseScore_General.sf3",
+  "licence": "MIT",
+  "sha256": "5b85b6c2c61d10b2b91cddd41efcce7b25cd31c8271d511c73afafbef20b6fa3"
+ },
+ "synth": {
+  "name": "FluidSynth 2.6.4",
+  "sha256": "1274ed3a2280d77e1f7c91dd8adaa1ffa1f88fbf77dc4b6225d52ef1e63ca758"
+ }
+}

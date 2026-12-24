@@ -1,0 +1,310 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+}
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.where span:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.time {
+  font: var(--type-time);
+  line-height: 1.4;
+}
+
+.hero {
+  font: var(--type-chord-hero);
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+  letter-spacing: -0.02em;
+  margin: 0.75rem 0;
+  min-height: 1em;
+}
+
+.fullName {
+  font: var(--type-body);
+  color: var(--text-muted);
+}
+
+.fullName span {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-1) 0 0;
+  font: var(--type-label);
+}
+
+.facts dt {
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.facts dd {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.125rem 0 0;
+  white-space: nowrap;
+}
+
+.facts [data-level="unsure"],
+.facts [data-level="edited"] {
+  color: var(--warm);
+}
+
+.leaflets {
+  width: 2.5rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+}
+
+.leaflets [data-filled] {
+  fill: currentColor;
+}
+
+.toggle {
+  min-height: 1.75rem;
+  margin-top: var(--space-1);
+  font: var(--type-label);
+  color: var(--primary);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.toggle:hover {
+  text-decoration-thickness: 2px;
+}
+
+.block {
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: var(--border-hair);
+}
+
+.block h3,
+.block legend {
+  font: var(--type-heading);
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+}
+
+.together {
+  margin-top: var(--space-half);
+}
+
+.together b {
+  font-weight: 650;
+}
+
+/* Which instrument plays which note of the chord. */
+.notes {
+  width: 100%;
+  margin-top: var(--space-2);
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.notes td:first-child {
+  width: 3.5rem;
+}
+
+.notes thead th {
+  padding: 0 0 var(--space-half);
+  font: var(--type-small);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.notes thead b {
+  display: block;
+  font: var(--type-label);
+  color: var(--text);
+}
+
+.notes tbody tr {
+  border-top: var(--border-hair);
+}
+
+.notes tbody th {
+  font: var(--type-small);
+  text-align: left;
+}
+
+.notes tbody td {
+  padding: 0.25rem 1px;
+  height: 2rem;
+  text-align: center;
+}
+
+.heard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.375rem;
+  border-radius: var(--radius-leaf-sm);
+  background: var(--raised);
+  font: var(--type-note);
+  letter-spacing: -0.02em;
+}
+
+.heard + .heard {
+  margin-top: 2px;
+}
+
+.bass {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font: var(--type-small);
+}
+
+.bass > svg {
+  width: 1.5rem;
+  height: 1rem;
+  fill: none;
+  stroke: var(--root-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.bass b {
+  font: var(--type-note);
+}
+
+.plain {
+  margin-top: var(--space-1);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.plain > span {
+  display: inline-block;
+  margin-right: 0.25rem;
+}
+
+.readings legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.readings > * {
+  clear: both;
+}
+
+.reading {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--target);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-leaf-sm);
+  cursor: pointer;
+}
+
+.reading:hover {
+  background: var(--raised);
+}
+
+.reading:has(input:checked) {
+  background: var(--primary-soft);
+}
+
+.reading:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.reading input {
+  appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  cursor: pointer;
+  outline: 0;
+}
+
+.reading input:checked {
+  border: 0.3125rem solid var(--primary);
+}
+
+.readingName {
+  font: var(--type-chord-md);
+}
+
+.readingName small {
+  margin-left: 0.625rem;
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: var(--type-note);
+  color: var(--text-muted);
+}
+
+.score i {
+  width: 3rem;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--text-muted) calc(100% * var(--score)), var(--line) 0);
+}
+
+/* Beside the chart there is one column; below it, the three parts sit side by side. */
+@media (min-width: 720px) and (max-width: 1199px) {
+  .panel {
+    display: grid;
+    grid-template-columns: 13.5rem minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-block: var(--space-3);
+    border-top: var(--border-hair);
+  }
+
+  .panel > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .block {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+@media (max-width: 719px) {
+  .panel {
+    padding: var(--space-3) var(--space-2);
+  }
+}
+
+@media (forced-colors: active) {
+  .reading input {
+    appearance: auto;
+  }
+}

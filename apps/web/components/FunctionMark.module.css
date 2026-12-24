@@ -1,0 +1,54 @@
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.mark svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: currentColor;
+  flex: none;
+}
+
+.mark[data-fn="tonic"] svg {
+  color: var(--fn-tonic);
+}
+.mark[data-fn="subdominant"] svg {
+  color: var(--fn-subdominant);
+}
+.mark[data-fn="dominant"] svg {
+  color: var(--fn-dominant);
+}
+.mark[data-fn="other"] svg {
+  color: var(--fn-other);
+}
+
+/* On the selected leaf the shape and letter carry the meaning; colour steps back. */
+[aria-current="true"] .mark svg {
+  color: inherit;
+}
+
+.letter {
+  font: var(--type-small);
+  font-weight: 650;
+  line-height: 1;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-2);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.legend .letter {
+  color: var(--text);
+}

@@ -1,0 +1,110 @@
+.depth {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) auto;
+  align-items: end;
+  min-width: 0;
+}
+
+.frond {
+  width: 3.5rem;
+  height: 3.9375rem;
+  color: var(--primary);
+  margin-bottom: 0.4375rem;
+  margin-right: calc(var(--space-1) * -1);
+}
+
+.stops {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 5.5rem));
+}
+
+/* The creeping stem: unlit in full, lit as far as the chosen stop. */
+.stops::before,
+.stops::after {
+  content: "";
+  position: absolute;
+  left: -1.6rem;
+  bottom: 0.4375rem;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.stops::before {
+  right: calc(100% / 6);
+  background: var(--line-strong);
+}
+
+.stops::after {
+  width: calc(1.6rem + 100% / 6 + 200% / 3 * var(--reach));
+  background: var(--primary);
+  transition: width var(--motion-unfurl) var(--ease-grow);
+}
+
+.stop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--target);
+  cursor: pointer;
+  font: var(--type-label);
+  color: var(--text-muted);
+}
+
+.stop input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.stop::after {
+  content: "";
+  position: relative;
+  z-index: 1;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--bg);
+  transition: background-color var(--motion-quick), border-color var(--motion-quick);
+}
+
+.stop:hover {
+  color: var(--text);
+}
+
+.stop:has(input:checked) {
+  color: var(--text);
+}
+
+.stop:has(input:checked)::after {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.stop:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.shows {
+  font: var(--type-small);
+  color: var(--text-muted);
+  padding: 0 0 0.125rem var(--space-1);
+}
+
+@media (max-width: 719px) {
+  .depth {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .shows {
+    grid-column: 1 / -1;
+    padding: var(--space-half) 0 0;
+  }
+}

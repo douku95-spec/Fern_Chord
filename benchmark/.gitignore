@@ -1,0 +1,6 @@
+work/
+.venv/
+audio/
+assets/
+tmp*/
+.pytest_cache/

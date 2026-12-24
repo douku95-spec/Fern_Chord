@@ -1,0 +1,1518 @@
+{
+ "schemaVersion": 1,
+ "time": "2026-12-25T03:10:01",
+ "split": "dev",
+ "origin": "synthetic",
+ "mode": "full",
+ "versions": {
+  "worker": "5007f3b8b8b5e070",
+  "theory": "03972342071ae9cd",
+  "contracts": "0e28b2536ced31bb",
+  "scorer": "2ab3cf57d4fe1f54",
+  "songs": "aade025731a9fa28"
+ },
+ "models": {
+  "btc": "btc-large-voca (170 labels)",
+  "lv-chordia": "lv-chordia 1.1.0 submission (301 labels)"
+ },
+ "notes": [
+  "dev is not the held-out set. The gate is decided on test."
+ ],
+ "failed": {},
+ "gates": [
+  {
+   "measure": "root",
+   "title": "Root, at or above BTC",
+   "all": {
+    "fern": 0.9460671246222406,
+    "needed": 0.7945485422851758,
+    "pass": true
+   },
+   "byLens": {
+    "jazz": {
+     "fern": 0.9121016245852401,
+     "needed": 0.48046677801829074,
+     "pass": true
+    },
+    "prog": {
+     "fern": 0.8860596363677337,
+     "needed": 0.7530235787736108,
+     "pass": true
+    },
+    "math": {
+     "fern": 0.985199259724085,
+     "needed": 0.9396073097468599,
+     "pass": true
+    },
+    "pop": {
+     "fern": 0.9961916511833215,
+     "needed": 0.976865481436608,
+     "pass": true
+    }
+   },
+   "verdict": "PASS"
+  },
+  {
+   "measure": "sevenths",
+   "title": "Sevenths, at or above BTC",
+   "all": {
+    "fern": 0.8984202405017983,
+    "needed": 0.6998558166967387,
+    "pass": true
+   },
+   "byLens": {
+    "jazz": {
+     "fern": 0.8581324146028438,
+     "needed": 0.5736237790076082,
+     "pass": true
+    },
+    "prog": {
+     "fern": 0.9138634457464805,
+     "needed": 0.6244615873045958,
+     "pass": true
+    },
+    "math": {
+     "fern": 0.842295726185147,
+     "needed": 0.5625151017365358,
+     "pass": true
+    },
+    "pop": {
+     "fern": 0.9546820110315368,
+     "needed": 0.918331473437221,
+     "pass": true
+    }
+   },
+   "verdict": "PASS"
+  },
+  {
+   "measure": "tetrads",
+   "title": "Tetrads, at or above BTC",
+   "all": {
+    "fern": 0.8812664701633846,
+    "needed": 0.5650123598316997,
+    "pass": true
+   },
+   "byLens": {
+    "jazz": {
+     "fern": 0.8590992502490431,
+     "needed": 0.43131726973807405,
+     "pass": true
+    },
+    "prog": {
+     "fern": 0.8656315536694915,
+     "needed": 0.4098996764802401,
+     "pass": true
+    },
+    "math": {
+     "fern": 0.8429525669162923,
+     "needed": 0.4783045642915617,
+     "pass": true
+    },
+    "pop": {
+     "fern": 0.9427750340756721,
+     "needed": 0.8775368983812358,
+     "pass": true
+    }
+   },
+   "verdict": "PASS"
+  },
+  {
+   "measure": "top3",
+   "title": "Full label among the top three readings, 80%",
+   "all": {
+    "fern": 0.9282352502755015,
+    "needed": 0.8,
+    "pass": true
+   },
+   "byLens": {
+    "jazz": {
+     "fern": 0.8843001700234439,
+     "needed": 0.8,
+     "pass": true
+    },
+    "prog": {
+     "fern": 0.9154637374771658,
+     "needed": 0.8,
+     "pass": true
+    },
+    "math": {
+     "fern": 0.9125365917365588,
+     "needed": 0.8,
+     "pass": true
+    },
+    "pop": {
+     "fern": 0.9876490310442609,
+     "needed": 0.8,
+     "pass": true
+    }
+   },
+   "verdict": "PASS"
+  },
+  {
+   "measure": "bass",
+   "title": "Bass note of the combined chord, 85%",
+   "all": {
+    "fern": 0.9790580008887795,
+    "needed": 0.85,
+    "pass": true
+   },
+   "byLens": {
+    "jazz": {
+     "fern": 0.93752891621644,
+     "needed": 0.85,
+     "pass": true
+    },
+    "prog": {
+     "fern": 0.9930977630406671,
+     "needed": 0.85,
+     "pass": true
+    },
+    "math": {
+     "fern": 0.9851043640222227,
+     "needed": 0.85,
+     "pass": true
+    },
+    "pop": {
+     "fern": 0.9962235341137866,
+     "needed": 0.85,
+     "pass": true
+    }
+   },
+   "verdict": "PASS"
+  },
+  {
+   "measure": "accepted",
+   "title": "Labels a reviewing musician accepts at Deep detail, 75%",
+   "verdict": "NOT MEASURED",
+   "why": "needs a person to review the labels"
+  }
+ ],
+ "systems": {
+  "fern": {
+   "all": {
+    "seconds": 281.7594999999998,
+    "root": 0.9460671246222406,
+    "sevenths": 0.8984202405017983,
+    "seventhsCoverage": 0.7714458607429391,
+    "tetrads": 0.8812664701633846,
+    "top1": 0.7991304641014773,
+    "top3": 0.9282352502755015,
+    "exact1": 0.7836580487969355,
+    "exact3": 0.9221062643850524,
+    "bass": 0.9790580008887795,
+    "rootAny": 0.9725844204010877
+   },
+   "songCount": 4,
+   "byLens": {
+    "jazz": {
+     "seconds": 66.7555,
+     "root": 0.9121016245852401,
+     "sevenths": 0.8581324146028438,
+     "seventhsCoverage": 0.699164862820292,
+     "tetrads": 0.8590992502490431,
+     "top1": 0.6261012201241846,
+     "top3": 0.8843001700234439,
+     "exact1": 0.6261012201241846,
+     "exact3": 0.8584311405052768,
+     "bass": 0.93752891621644,
+     "rootAny": 0.9523724636921302
+    },
+    "prog": {
+     "seconds": 71.0003,
+     "root": 0.8860596363677337,
+     "sevenths": 0.9138634457464805,
+     "seventhsCoverage": 0.5944679106989688,
+     "tetrads": 0.8656315536694915,
+     "top1": 0.810071225051162,
+     "top3": 0.9154637374771658,
+     "exact1": 0.7486700760419325,
+     "exact3": 0.9154637374771658,
+     "bass": 0.9930977630406671,
+     "rootAny": 0.951791752992593
+    },
+    "math": {
+     "seconds": 62.7874,
+     "root": 0.985199259724085,
+     "sevenths": 0.842295726185147,
+     "seventhsCoverage": 0.8502963970478155,
+     "tetrads": 0.8429525669162923,
+     "top1": 0.8237130379662162,
+     "top3": 0.9125365917365588,
+     "exact1": 0.8237130379662162,
+     "exact3": 0.9125365917365588,
+     "bass": 0.9851043640222227,
+     "rootAny": 0.9870308373973123
+    },
+    "pop": {
+     "seconds": 81.2163,
+     "root": 0.9961916511833215,
+     "sevenths": 0.9546820110315368,
+     "seventhsCoverage": 0.9246148864205829,
+     "tetrads": 0.9427750340756721,
+     "top1": 0.9127822863144467,
+     "top3": 0.9876490310442609,
+     "exact1": 0.9127822863144467,
+     "exact3": 0.9876490310442609,
+     "bass": 0.9962235341137866,
+     "rootAny": 0.9962064265424552
+    }
+   },
+   "byTier": {
+    "0": {
+     "seconds": 1.6,
+     "root": 1.0,
+     "sevenths": 1.0,
+     "seventhsCoverage": 1.0,
+     "tetrads": 1.0,
+     "top1": 1.0,
+     "top3": 1.0,
+     "exact1": 1.0,
+     "exact3": 1.0,
+     "bass": null,
+     "rootAny": 1.0
+    },
+    "1": {
+     "seconds": 76.12059999999998,
+     "root": 0.928266461378392,
+     "sevenths": 0.9592138986352933,
+     "seventhsCoverage": 0.6945360388646438,
+     "tetrads": 0.9169975013334105,
+     "top1": 0.974268463464555,
+     "top3": 0.974268463464555,
+     "exact1": 0.9169975013334105,
+     "exact3": 0.974268463464555,
+     "bass": 0.994900197843948,
+     "rootAny": 0.9886469628458
+    },
+    "2": {
+     "seconds": 70.19650000000001,
+     "root": 0.9338756205793735,
+     "sevenths": 0.8897923554644451,
+     "seventhsCoverage": 0.6837990498101755,
+     "tetrads": 0.8440278361456768,
+     "top1": 0.8317223793209063,
+     "top3": 0.9555177252427115,
+     "exact1": 0.8317223793209063,
+     "exact3": 0.9309167836003219,
+     "bass": 0.9578924875171839,
+     "rootAny": 0.9712891668388025
+    },
+    "3": {
+     "seconds": 119.82720000000005,
+     "root": 0.9663548843668213,
+     "sevenths": 0.8926232239633164,
+     "seventhsCoverage": 0.8564850050739732,
+     "tetrads": 0.8953259360145273,
+     "top1": 0.6873748197404264,
+     "top3": 0.8971210209368156,
+     "exact1": 0.6873748197404264,
+     "exact3": 0.8971210209368156,
+     "bass": 0.9878099463227046,
+     "rootAny": 0.9682275810500451
+    },
+    "4": {
+     "seconds": 14.015199999999993,
+     "root": 0.92419658656316,
+     "sevenths": 0.705362385021854,
+     "seventhsCoverage": 0.8749928648895487,
+     "tetrads": 0.7399537644842741,
+     "top1": 0.6172227296078542,
+     "top3": 0.7993963696558023,
+     "exact1": 0.6172227296078542,
+     "exact3": 0.7993963696558023,
+     "bass": 0.92419658656316,
+     "rootAny": 0.9259518237342313
+    }
+   },
+   "byLane": {
+    "bass": {
+     "seconds": 280.15949999999987,
+     "bassNote": 0.9752883625220635
+    },
+    "guitar": {
+     "seconds": 266.8794999999999,
+     "root": 0.6175918345170764,
+     "sevenths": 0.6999549809717031,
+     "seventhsCoverage": 0.6883260048074139,
+     "tetrads": 0.5499556916136311,
+     "top1": 0.6137803765369765,
+     "top3": 0.6835800426784375
+    },
+    "other": {
+     "seconds": 152.21659999999997,
+     "root": 0.443919388555519,
+     "sevenths": 0.46884896732958525,
+     "seventhsCoverage": 0.799480477162149,
+     "tetrads": 0.3748355961176376,
+     "top1": 0.3429001830286578,
+     "top3": 0.41134081302564895
+    },
+    "piano": {
+     "seconds": 210.75920000000008,
+     "root": 0.6753868870255723,
+     "sevenths": 0.6846852395916618,
+     "seventhsCoverage": 0.8165375461664307,
+     "tetrads": 0.6372386116477949,
+     "top1": 0.6768254956367263,
+     "top3": 0.7316572657326463
+    }
+   },
+   "boundaries": {
+    "seg": 0.9615682878483247,
+    "overseg": 0.9615682878483247,
+    "underseg": 0.9748295975823353,
+    "hitF": 0.9475621103488122,
+    "hitPrecision": 0.9329964630094076,
+    "hitRecall": 0.9630780292489741,
+    "trueChords": 165,
+    "namedChords": 170
+   },
+   "labelsOutsideVocabulary": {}
+  },
+  "btc": {
+   "all": {
+    "seconds": 281.7595000000003,
+    "root": 0.7945485422851758,
+    "sevenths": 0.6998558166967387,
+    "seventhsCoverage": 0.7714458607429383,
+    "tetrads": 0.5650123598316997,
+    "top1": 0.16369492421728438,
+    "top3": 0.16369492421728438,
+    "exact1": 0.16369492421728438,
+    "exact3": 0.16369492421728438,
+    "bass": 0.6459142024453928,
+    "rootAny": 0.9080169435280798
+   },
+   "songCount": 4,
+   "byLens": {
+    "jazz": {
+     "seconds": 66.7555,
+     "root": 0.48046677801829074,
+     "sevenths": 0.5736237790076082,
+     "seventhsCoverage": 0.6991648628202919,
+     "tetrads": 0.43131726973807405,
+     "top1": 0.04732943352982157,
+     "top3": 0.04732943352982157,
+     "exact1": 0.04732943352982157,
+     "exact3": 0.04732943352982157,
+     "bass": 0.4843275990686532,
+     "rootAny": 0.755674064309308
+    },
+    "prog": {
+     "seconds": 71.0003,
+     "root": 0.7530235787736108,
+     "sevenths": 0.6244615873045958,
+     "seventhsCoverage": 0.5944679106989688,
+     "tetrads": 0.4098996764802401,
+     "top1": 0.05121950188942868,
+     "top3": 0.05121950188942868,
+     "exact1": 0.05121950188942868,
+     "exact3": 0.05121950188942868,
+     "bass": 0.6315143136785536,
+     "rootAny": 0.9106398141979681
+    },
+    "math": {
+     "seconds": 62.7874,
+     "root": 0.9396073097468599,
+     "sevenths": 0.5625151017365358,
+     "seventhsCoverage": 0.8502963970478153,
+     "tetrads": 0.4783045642915617,
+     "top1": 0.06580619678470521,
+     "top3": 0.06580619678470521,
+     "exact1": 0.06580619678470521,
+     "exact3": 0.06580619678470521,
+     "bass": 0.8727002567826196,
+     "rootAny": 0.9749679075738126
+    },
+    "pop": {
+     "seconds": 81.2163,
+     "root": 0.976865481436608,
+     "sevenths": 0.918331473437221,
+     "seventhsCoverage": 0.9246148864205829,
+     "tetrads": 0.8775368983812358,
+     "top1": 0.43334527674863277,
+     "top3": 0.43334527674863277,
+     "exact1": 0.43334527674863277,
+     "exact3": 0.43334527674863277,
+     "bass": 0.6160960103345489,
+     "rootAny": 0.9791827502607234
+    }
+   },
+   "byTier": {
+    "0": {
+     "seconds": 1.6,
+     "root": 0.9812499999999998,
+     "sevenths": 0.9812499999999998,
+     "seventhsCoverage": 1.0,
+     "tetrads": 0.9812499999999998,
+     "top1": 0.9812499999999998,
+     "top3": 0.9812499999999998,
+     "exact1": 0.9812499999999998,
+     "exact3": 0.9812499999999998,
+     "bass": null,
+     "rootAny": 0.9812499999999998
+    },
+    "1": {
+     "seconds": 76.12060000000004,
+     "root": 0.8483485416562659,
+     "sevenths": 0.9347645573451107,
+     "seventhsCoverage": 0.6945360388646434,
+     "tetrads": 0.6589490886829579,
+     "top1": 0.22612407153911016,
+     "top3": 0.22612407153911016,
+     "exact1": 0.22612407153911016,
+     "exact3": 0.22612407153911016,
+     "bass": 0.45857231813727145,
+     "rootAny": 0.9436604545944197
+    },
+    "2": {
+     "seconds": 70.19650000000001,
+     "root": 0.7702250112185078,
+     "sevenths": 0.6282044070557888,
+     "seventhsCoverage": 0.6837990498101756,
+     "tetrads": 0.49123959171753545,
+     "top1": 0.3894766833104212,
+     "top3": 0.3894766833104212,
+     "exact1": 0.3894766833104212,
+     "exact3": 0.3894766833104212,
+     "bass": 0.6550440549030222,
+     "rootAny": 0.9113160912581111
+    },
+    "3": {
+     "seconds": 119.82719999999999,
+     "root": 0.7893032633659135,
+     "sevenths": 0.6097035765301053,
+     "seventhsCoverage": 0.856485005073973,
+     "tetrads": 0.5389435787534048,
+     "top1": 0.0,
+     "top3": 0.0,
+     "exact1": 0.0,
+     "exact3": 0.0,
+     "bass": 0.7593659870213106,
+     "rootAny": 0.8918542701490147
+    },
+    "4": {
+     "seconds": 14.015199999999993,
+     "root": 0.6477039214567047,
+     "sevenths": 0.6853512949311762,
+     "seventhsCoverage": 0.8749928648895487,
+     "tetrads": 0.599677493007592,
+     "top1": 0.0,
+     "top3": 0.0,
+     "exact1": 0.0,
+     "exact3": 0.0,
+     "bass": 0.6477039214567047,
+     "rootAny": 0.8277298932587488
+    }
+   },
+   "byLane": {},
+   "boundaries": {
+    "seg": 0.8573031255379144,
+    "overseg": 0.8581467528157879,
+    "underseg": 0.9369277699598417,
+    "hitF": 0.7288287823797814,
+    "hitPrecision": 0.6216583098302315,
+    "hitRecall": 0.9146864822179609,
+    "trueChords": 165,
+    "namedChords": 277
+   },
+   "labelsOutsideVocabulary": {}
+  },
+  "lv-chordia": {
+   "all": {
+    "seconds": 281.7595000000002,
+    "root": 0.8726932011165547,
+    "sevenths": 0.785373445796923,
+    "seventhsCoverage": 0.7714458607429382,
+    "tetrads": 0.6326633174746541,
+    "top1": 0.3062601261004507,
+    "top3": 0.3062601261004507,
+    "exact1": 0.2977706164299694,
+    "exact3": 0.2977706164299694,
+    "bass": 0.9080306039952242,
+    "rootAny": 0.9241647575325758
+   },
+   "songCount": 4,
+   "byLens": {
+    "jazz": {
+     "seconds": 66.7555,
+     "root": 0.7037098066825956,
+     "sevenths": 0.636533677857267,
+     "seventhsCoverage": 0.699164862820292,
+     "tetrads": 0.445041981559572,
+     "top1": 0.024391997663113906,
+     "top3": 0.024391997663113906,
+     "exact1": 0.024391997663113906,
+     "exact3": 0.024391997663113906,
+     "bass": 0.676474444469562,
+     "rootAny": 0.7999041277497736
+    },
+    "prog": {
+     "seconds": 71.0003,
+     "root": 0.8282218525837216,
+     "sevenths": 0.800795595085222,
+     "seventhsCoverage": 0.5944679106989688,
+     "tetrads": 0.5510596434099574,
+     "top1": 0.2582496130298042,
+     "top3": 0.2582496130298042,
+     "exact1": 0.2582496130298042,
+     "exact3": 0.2582496130298042,
+     "bass": 0.9912932381307163,
+     "rootAny": 0.9010976009960523
+    },
+    "math": {
+     "seconds": 62.7874,
+     "root": 0.9859414468508015,
+     "sevenths": 0.7923443327046017,
+     "seventhsCoverage": 0.8502963970478155,
+     "tetrads": 0.6950614295224841,
+     "top1": 0.1252400959428167,
+     "top3": 0.1252400959428167,
+     "exact1": 0.1252400959428167,
+     "exact3": 0.1252400959428167,
+     "bass": 0.9866848113561394,
+     "rootAny": 0.9928170301684736
+    },
+    "pop": {
+     "seconds": 81.2163,
+     "root": 0.9629150798546597,
+     "sevenths": 0.8642577682844654,
+     "seventhsCoverage": 0.924614886420583,
+     "tetrads": 0.8099778000229018,
+     "top1": 0.7198567282676014,
+     "top3": 0.7198567282676014,
+     "exact1": 0.6904045123946793,
+     "exact3": 0.6904045123946793,
+     "bass": 0.9646977156835934,
+     "rootAny": 0.9933917206275094
+    }
+   },
+   "byTier": {
+    "0": {
+     "seconds": 1.6,
+     "root": 0.8849999999999999,
+     "sevenths": 0.8849999999999999,
+     "seventhsCoverage": 1.0,
+     "tetrads": 0.8849999999999999,
+     "top1": 0.8849999999999999,
+     "top3": 0.8849999999999999,
+     "exact1": 0.8849999999999999,
+     "exact3": 0.8849999999999999,
+     "bass": null,
+     "rootAny": 0.8849999999999999
+    },
+    "1": {
+     "seconds": 76.12059999999998,
+     "root": 0.888618849562405,
+     "sevenths": 0.9041073607157386,
+     "seventhsCoverage": 0.6945360388646434,
+     "tetrads": 0.6761349752892122,
+     "top1": 0.6761349752892122,
+     "top3": 0.6761349752892122,
+     "exact1": 0.6761349752892122,
+     "exact3": 0.6761349752892122,
+     "bass": 0.9939122918106271,
+     "rootAny": 0.9514310186730004
+    },
+    "2": {
+     "seconds": 70.19650000000001,
+     "root": 0.8861524434978952,
+     "sevenths": 0.6801561656906311,
+     "seventhsCoverage": 0.6837990498101756,
+     "tetrads": 0.4759197395881561,
+     "top1": 0.4759197395881562,
+     "top3": 0.4759197395881562,
+     "exact1": 0.44184396657953035,
+     "exact3": 0.44184396657953035,
+     "bass": 0.8760023647902675,
+     "rootAny": 0.93930181704216
+    },
+    "3": {
+     "seconds": 119.82720000000003,
+     "root": 0.9056633218501311,
+     "sevenths": 0.8062392940869255,
+     "seventhsCoverage": 0.856485005073973,
+     "tetrads": 0.716562683597714,
+     "top1": 0.0,
+     "top3": 0.0,
+     "exact1": 0.0,
+     "exact3": 0.0,
+     "bass": 0.9275056080756291,
+     "rootAny": 0.9488488423329593
+    },
+    "4": {
+     "seconds": 14.015199999999993,
+     "root": 0.4354914664079001,
+     "sevenths": 0.4977085915584839,
+     "seventhsCoverage": 0.8749928648895487,
+     "tetrads": 0.4354914664079001,
+     "top1": 0.0,
+     "top3": 0.0,
+     "exact1": 0.0,
+     "exact3": 0.0,
+     "bass": 0.4354914664079001,
+     "rootAny": 0.493685427250414
+    }
+   },
+   "byLane": {},
+   "boundaries": {
+    "seg": 0.8990504313075514,
+    "overseg": 0.9599062320880043,
+    "underseg": 0.8990504313075514,
+    "hitF": 0.8708289448394132,
+    "hitPrecision": 0.9105999963938622,
+    "hitRecall": 0.8356408121330118,
+    "trueChords": 165,
+    "namedChords": 149
+   },
+   "labelsOutsideVocabulary": {}
+  }
+ },
+ "songs": {
+  "dev-jazz-1": {
+   "lens": "jazz",
+   "lanesMissing": [
+    "guitar"
+   ],
+   "lanesInvented": [],
+   "beats": {
+    "beatF": 0.9967213114754099,
+    "downbeatF": 0.9870129870129869
+   },
+   "separation": {
+    "vocals": {
+     "leakDb": -61.97811508178711,
+     "present": false
+    },
+    "drums": {
+     "sdr": 11.21314525604248,
+     "siSdr": 10.89402961730957,
+     "mixSdr": -5.28493595123291,
+     "present": true
+    },
+    "bass": {
+     "sdr": 16.375825881958008,
+     "siSdr": 16.27467155456543,
+     "mixSdr": -5.912131309509277,
+     "present": true
+    },
+    "guitar": {
+     "sdr": 0.1197100430727005,
+     "siSdr": -15.207794189453125,
+     "mixSdr": -14.378406524658203,
+     "present": false
+    },
+    "piano": {
+     "sdr": 6.798529148101807,
+     "siSdr": 5.806159973144531,
+     "mixSdr": -5.962920188903809,
+     "present": true
+    },
+    "other": {
+     "sdr": 9.025004386901855,
+     "siSdr": 8.612133026123047,
+     "mixSdr": -3.1172502040863037,
+     "present": true
+    }
+   },
+   "notes": {
+    "bass": {
+     "true": 152,
+     "heard": 202,
+     "matched": 116,
+     "matchedWithEnd": 92,
+     "matchedLoosely": 152
+    },
+    "guitar": {
+     "true": 240,
+     "heard": 7,
+     "matched": 6,
+     "matchedWithEnd": 0,
+     "matchedLoosely": 6
+    },
+    "piano": {
+     "true": 291,
+     "heard": 365,
+     "matched": 236,
+     "matchedWithEnd": 115,
+     "matchedLoosely": 240
+    },
+    "other": {
+     "true": 183,
+     "heard": 290,
+     "matched": 175,
+     "matchedWithEnd": 79,
+     "matchedLoosely": 177
+    },
+    "vocals": {
+     "true": 0,
+     "heard": 0,
+     "matched": 0,
+     "matchedWithEnd": 0,
+     "matchedLoosely": 0
+    }
+   },
+   "scores": {
+    "fern": {
+     "seconds": 66.7555,
+     "root": 0.9121016245852401,
+     "sevenths": 0.8581324146028438,
+     "seventhsCoverage": 0.699164862820292,
+     "tetrads": 0.8590992502490431,
+     "top1": 0.6261012201241846,
+     "top3": 0.8843001700234439,
+     "exact1": 0.6261012201241846,
+     "exact3": 0.8584311405052768,
+     "bass": 0.93752891621644,
+     "rootAny": 0.9523724636921302
+    },
+    "btc": {
+     "seconds": 66.7555,
+     "root": 0.48046677801829074,
+     "sevenths": 0.5736237790076082,
+     "seventhsCoverage": 0.6991648628202919,
+     "tetrads": 0.43131726973807405,
+     "top1": 0.04732943352982157,
+     "top3": 0.04732943352982157,
+     "exact1": 0.04732943352982157,
+     "exact3": 0.04732943352982157,
+     "bass": 0.4843275990686532,
+     "rootAny": 0.755674064309308
+    },
+    "lv-chordia": {
+     "seconds": 66.7555,
+     "root": 0.7037098066825956,
+     "sevenths": 0.636533677857267,
+     "seventhsCoverage": 0.699164862820292,
+     "tetrads": 0.445041981559572,
+     "top1": 0.024391997663113906,
+     "top3": 0.024391997663113906,
+     "exact1": 0.024391997663113906,
+     "exact3": 0.024391997663113906,
+     "bass": 0.676474444469562,
+     "rootAny": 0.7999041277497736
+    }
+   }
+  },
+  "dev-math-1": {
+   "lens": "math",
+   "lanesMissing": [
+    "piano"
+   ],
+   "lanesInvented": [
+    "other"
+   ],
+   "beats": {
+    "beatF": 0.7949999999999999,
+    "downbeatF": 0.325
+   },
+   "separation": {
+    "vocals": {
+     "leakDb": -67.61630249023438,
+     "present": false
+    },
+    "drums": {
+     "sdr": 14.447617530822754,
+     "siSdr": 14.296489715576172,
+     "mixSdr": -3.8170886039733887,
+     "present": true
+    },
+    "bass": {
+     "sdr": 14.793020248413086,
+     "siSdr": 14.653499603271484,
+     "mixSdr": -6.229205131530762,
+     "present": true
+    },
+    "guitar": {
+     "sdr": 8.601142883300781,
+     "siSdr": 7.982017517089844,
+     "mixSdr": -0.8902604579925537,
+     "present": true
+    },
+    "piano": {
+     "sdr": 0.005949178710579872,
+     "siSdr": -12.970547676086426,
+     "mixSdr": -11.4071044921875,
+     "present": false
+    },
+    "other": {
+     "leakDb": -10.79253101348877,
+     "present": true
+    }
+   },
+   "notes": {
+    "bass": {
+     "true": 152,
+     "heard": 166,
+     "matched": 125,
+     "matchedWithEnd": 92,
+     "matchedLoosely": 148
+    },
+    "guitar": {
+     "true": 619,
+     "heard": 649,
+     "matched": 457,
+     "matchedWithEnd": 145,
+     "matchedLoosely": 465
+    },
+    "piano": {
+     "true": 51,
+     "heard": 0,
+     "matched": 0,
+     "matchedWithEnd": 0,
+     "matchedLoosely": 0
+    },
+    "other": {
+     "true": 0,
+     "heard": 295,
+     "matched": 0,
+     "matchedWithEnd": 0,
+     "matchedLoosely": 0
+    },
+    "vocals": {
+     "true": 0,
+     "heard": 0,
+     "matched": 0,
+     "matchedWithEnd": 0,
+     "matchedLoosely": 0
+    }
+   },
+   "scores": {
+    "fern": {
+     "seconds": 62.7874,
+     "root": 0.985199259724085,
+     "sevenths": 0.842295726185147,
+     "seventhsCoverage": 0.8502963970478155,
+     "tetrads": 0.8429525669162923,
+     "top1": 0.8237130379662162,
+     "top3": 0.9125365917365588,
+     "exact1": 0.8237130379662162,
+     "exact3": 0.9125365917365588,
+     "bass": 0.9851043640222227,
+     "rootAny": 0.9870308373973123
+    },
+    "btc": {
+     "seconds": 62.7874,
+     "root": 0.9396073097468599,
+     "sevenths": 0.5625151017365358,
+     "seventhsCoverage": 0.8502963970478153,
+     "tetrads": 0.4783045642915617,
+     "top1": 0.06580619678470521,
+     "top3": 0.06580619678470521,
+     "exact1": 0.06580619678470521,
+     "exact3": 0.06580619678470521,
+     "bass": 0.8727002567826196,
+     "rootAny": 0.9749679075738126
+    },
+    "lv-chordia": {
+     "seconds": 62.7874,
+     "root": 0.9859414468508015,
+     "sevenths": 0.7923443327046017,
+     "seventhsCoverage": 0.8502963970478155,
+     "tetrads": 0.6950614295224841,
+     "top1": 0.1252400959428167,
+     "top3": 0.1252400959428167,
+     "exact1": 0.1252400959428167,
+     "exact3": 0.1252400959428167,
+     "bass": 0.9866848113561394,
+     "rootAny": 0.9928170301684736
+    }
+   }
+  },
+  "dev-pop-1": {
+   "lens": "pop",
+   "lanesMissing": [
+    "other"
+   ],
+   "lanesInvented": [],
+   "beats": {
+    "beatF": 0.9924812030075187,
+    "downbeatF": 0.9850746268656716
+   },
+   "separation": {
+    "vocals": {
+     "sdr": 9.743339538574219,
+     "siSdr": 9.261377334594727,
+     "mixSdr": -2.4911155700683594,
+     "present": true
+    },
+    "drums": {
+     "sdr": 13.151049613952637,
+     "siSdr": 12.94171142578125,
+     "mixSdr": -9.709104537963867,
+     "present": true
+    },
+    "bass": {
+     "sdr": 13.015478134155273,
+     "siSdr": 12.829151153564453,
+     "mixSdr": -7.076261520385742,
+     "present": true
+    },
+    "guitar": {
+     "sdr": 4.173961162567139,
+     "siSdr": 2.3729257583618164,
+     "mixSdr": -10.288991928100586,
+     "present": true
+    },
+    "piano": {
+     "sdr": 6.614301681518555,
+     "siSdr": 5.56085205078125,
+     "mixSdr": -4.421245098114014,
+     "present": true
+    },
+    "other": {
+     "sdr": 0.023320073261857033,
+     "siSdr": -17.342761993408203,
+     "mixSdr": -16.081363677978516,
+     "present": false
+    }
+   },
+   "notes": {
+    "bass": {
+     "true": 128,
+     "heard": 154,
+     "matched": 101,
+     "matchedWithEnd": 83,
+     "matchedLoosely": 128
+    },
+    "guitar": {
+     "true": 450,
+     "heard": 562,
+     "matched": 430,
+     "matchedWithEnd": 73,
+     "matchedLoosely": 441
+    },
+    "piano": {
+     "true": 226,
+     "heard": 313,
+     "matched": 211,
+     "matchedWithEnd": 57,
+     "matchedLoosely": 220
+    },
+    "other": {
+     "true": 76,
+     "heard": 0,
+     "matched": 0,
+     "matchedWithEnd": 0,
+     "matchedLoosely": 0
+    },
+    "vocals": {
+     "true": 100,
+     "heard": 135,
+     "matched": 28,
+     "matchedWithEnd": 8,
+     "matchedLoosely": 91
+    }
+   },
+   "scores": {
+    "fern": {
+     "seconds": 81.2163,
+     "root": 0.9961916511833215,
+     "sevenths": 0.9546820110315368,
+     "seventhsCoverage": 0.9246148864205829,
+     "tetrads": 0.9427750340756721,
+     "top1": 0.9127822863144467,
+     "top3": 0.9876490310442609,
+     "exact1": 0.9127822863144467,
+     "exact3": 0.9876490310442609,
+     "bass": 0.9962235341137866,
+     "rootAny": 0.9962064265424552
+    },
+    "btc": {
+     "seconds": 81.2163,
+     "root": 0.976865481436608,
+     "sevenths": 0.918331473437221,
+     "seventhsCoverage": 0.9246148864205829,
+     "tetrads": 0.8775368983812358,
+     "top1": 0.43334527674863277,
+     "top3": 0.43334527674863277,
+     "exact1": 0.43334527674863277,
+     "exact3": 0.43334527674863277,
+     "bass": 0.6160960103345489,
+     "rootAny": 0.9791827502607234
+    },
+    "lv-chordia": {
+     "seconds": 81.2163,
+     "root": 0.9629150798546597,
+     "sevenths": 0.8642577682844654,
+     "seventhsCoverage": 0.924614886420583,
+     "tetrads": 0.8099778000229018,
+     "top1": 0.7198567282676014,
+     "top3": 0.7198567282676014,
+     "exact1": 0.6904045123946793,
+     "exact3": 0.6904045123946793,
+     "bass": 0.9646977156835934,
+     "rootAny": 0.9933917206275094
+    }
+   }
+  },
+  "dev-prog-1": {
+   "lens": "prog",
+   "lanesMissing": [],
+   "lanesInvented": [],
+   "beats": {
+    "beatF": 0.9090909090909091,
+    "downbeatF": 0.7733333333333334
+   },
+   "separation": {
+    "vocals": {
+     "leakDb": -65.36389923095703,
+     "present": false
+    },
+    "drums": {
+     "sdr": 13.868216514587402,
+     "siSdr": 13.697094917297363,
+     "mixSdr": -4.71934700012207,
+     "present": true
+    },
+    "bass": {
+     "sdr": 10.67209243774414,
+     "siSdr": 10.283428192138672,
+     "mixSdr": -6.103825569152832,
+     "present": true
+    },
+    "guitar": {
+     "sdr": 3.492582321166992,
+     "siSdr": 1.6771830320358276,
+     "mixSdr": -4.1538896560668945,
+     "present": true
+    },
+    "piano": {
+     "leakDb": -41.21177673339844,
+     "present": false
+    },
+    "other": {
+     "sdr": 2.96429181098938,
+     "siSdr": -0.07424002885818481,
+     "mixSdr": -4.230154514312744,
+     "present": true
+    }
+   },
+   "notes": {
+    "bass": {
+     "true": 164,
+     "heard": 165,
+     "matched": 92,
+     "matchedWithEnd": 34,
+     "matchedLoosely": 142
+    },
+    "guitar": {
+     "true": 343,
+     "heard": 527,
+     "matched": 207,
+     "matchedWithEnd": 55,
+     "matchedLoosely": 235
+    },
+    "piano": {
+     "true": 0,
+     "heard": 0,
+     "matched": 0,
+     "matchedWithEnd": 0,
+     "matchedLoosely": 0
+    },
+    "other": {
+     "true": 235,
+     "heard": 245,
+     "matched": 76,
+     "matchedWithEnd": 39,
+     "matchedLoosely": 95
+    },
+    "vocals": {
+     "true": 0,
+     "heard": 0,
+     "matched": 0,
+     "matchedWithEnd": 0,
+     "matchedLoosely": 0
+    }
+   },
+   "scores": {
+    "fern": {
+     "seconds": 71.0003,
+     "root": 0.8860596363677337,
+     "sevenths": 0.9138634457464805,
+     "seventhsCoverage": 0.5944679106989688,
+     "tetrads": 0.8656315536694915,
+     "top1": 0.810071225051162,
+     "top3": 0.9154637374771658,
+     "exact1": 0.7486700760419325,
+     "exact3": 0.9154637374771658,
+     "bass": 0.9930977630406671,
+     "rootAny": 0.951791752992593
+    },
+    "btc": {
+     "seconds": 71.0003,
+     "root": 0.7530235787736108,
+     "sevenths": 0.6244615873045958,
+     "seventhsCoverage": 0.5944679106989688,
+     "tetrads": 0.4098996764802401,
+     "top1": 0.05121950188942868,
+     "top3": 0.05121950188942868,
+     "exact1": 0.05121950188942868,
+     "exact3": 0.05121950188942868,
+     "bass": 0.6315143136785536,
+     "rootAny": 0.9106398141979681
+    },
+    "lv-chordia": {
+     "seconds": 71.0003,
+     "root": 0.8282218525837216,
+     "sevenths": 0.800795595085222,
+     "seventhsCoverage": 0.5944679106989688,
+     "tetrads": 0.5510596434099574,
+     "top1": 0.2582496130298042,
+     "top3": 0.2582496130298042,
+     "exact1": 0.2582496130298042,
+     "exact3": 0.2582496130298042,
+     "bass": 0.9912932381307163,
+     "rootAny": 0.9010976009960523
+    }
+   }
+  }
+ },
+ "confidence": {
+  "solid": {
+   "share": 0.5396364630118956,
+   "root": 0.9787336474014402,
+   "top1": 0.8677737315329332,
+   "top3": 0.9661691692804296
+  },
+  "likely": {
+   "share": 0.43340614957082213,
+   "root": 0.9233550312284278,
+   "top1": 0.7226529136568993,
+   "top3": 0.8838828231775777
+  },
+  "unsure": {
+   "share": 0.02695738741728321,
+   "root": 0.6572970837996172,
+   "top1": 0.6545849516160872,
+   "top3": 0.881943255875188
+  }
+ },
+ "heardNotes": {
+  "bass": {
+   "true": 596,
+   "heard": 687,
+   "matched": 434,
+   "matchedWithEnd": 301,
+   "matchedLoosely": 570,
+   "precision": 0.6317321688500728,
+   "recall": 0.7281879194630873,
+   "f1": 0.676539360872954,
+   "f1WithEnd": 0.4692127825409197,
+   "f1Loose": 0.8885424785658612
+  },
+  "guitar": {
+   "true": 1652,
+   "heard": 1745,
+   "matched": 1100,
+   "matchedWithEnd": 273,
+   "matchedLoosely": 1147,
+   "precision": 0.6303724928366762,
+   "recall": 0.6658595641646489,
+   "f1": 0.6476302619958787,
+   "f1WithEnd": 0.16073005593170445,
+   "f1Loose": 0.6753017368266118
+  },
+  "piano": {
+   "true": 568,
+   "heard": 678,
+   "matched": 447,
+   "matchedWithEnd": 172,
+   "matchedLoosely": 460,
+   "precision": 0.6592920353982301,
+   "recall": 0.7869718309859155,
+   "f1": 0.7174959871589085,
+   "f1WithEnd": 0.27608346709470305,
+   "f1Loose": 0.7383627608346709
+  },
+  "other": {
+   "true": 494,
+   "heard": 830,
+   "matched": 251,
+   "matchedWithEnd": 118,
+   "matchedLoosely": 272,
+   "precision": 0.3024096385542169,
+   "recall": 0.5080971659919028,
+   "f1": 0.37915407854984895,
+   "f1WithEnd": 0.1782477341389728,
+   "f1Loose": 0.4108761329305136
+  },
+  "vocals": {
+   "true": 100,
+   "heard": 135,
+   "matched": 28,
+   "matchedWithEnd": 8,
+   "matchedLoosely": 91,
+   "precision": 0.2074074074074074,
+   "recall": 0.28,
+   "f1": 0.23829787234042554,
+   "f1WithEnd": 0.06808510638297872,
+   "f1Loose": 0.774468085106383
+  }
+ },
+ "comparison": {
+  "btc": {
+   "root": {
+    "difference": 0.15151858233706406,
+    "low": 0.030778375833398812,
+    "high": 0.3394916403064163,
+    "songsAhead": 4,
+    "songs": 4
+   },
+   "sevenths": {
+    "difference": 0.19856442380505923,
+    "low": 0.07893967557073023,
+    "high": 0.2868323198001811,
+    "songsAhead": 4,
+    "songs": 4
+   },
+   "tetrads": {
+    "difference": 0.31625411033168394,
+    "low": 0.14320673289425057,
+    "high": 0.4421875521756616,
+    "songsAhead": 4,
+    "songs": 4
+   }
+  },
+  "lv-chordia": {
+   "root": {
+    "difference": 0.07337392350568472,
+    "low": 0.015294038266904342,
+    "high": 0.15847436589991626,
+    "songsAhead": 3,
+    "songs": 4
+   },
+   "sevenths": {
+    "difference": 0.11304679470487533,
+    "low": 0.0631152373041407,
+    "high": 0.17580705219719295,
+    "songsAhead": 4,
+    "songs": 4
+   },
+   "tetrads": {
+    "difference": 0.24860315268872912,
+    "low": 0.13937836319483454,
+    "high": 0.36278182116469865,
+    "songsAhead": 4,
+    "songs": 4
+   }
+  }
+ },
+ "timings": {
+  "dev-jazz-1": {
+   "duration": 68.355,
+   "stages": [
+    {
+     "stage": "decode",
+     "seconds": 2.26,
+     "peakVramMb": null,
+     "model": "ffmpeg"
+    },
+    {
+     "stage": "rhythm",
+     "seconds": 3.57,
+     "peakVramMb": 228,
+     "model": "beat-this 1.1.0 final0"
+    },
+    {
+     "stage": "sketch",
+     "seconds": 0.492,
+     "peakVramMb": 38,
+     "model": "btc-large-voca (170 labels)"
+    },
+    {
+     "stage": "sketch",
+     "seconds": 2.425,
+     "peakVramMb": 222,
+     "model": "lv-chordia 1.1.0 submission (301 labels)"
+    },
+    {
+     "stage": "stems",
+     "seconds": 4.713,
+     "peakVramMb": 830,
+     "model": "htdemucs_6s"
+    },
+    {
+     "stage": "notes",
+     "seconds": 3.77,
+     "peakVramMb": null,
+     "model": "basic-pitch 0.4.0 onnx"
+    },
+    {
+     "stage": "store",
+     "seconds": 0.009,
+     "peakVramMb": null,
+     "model": null
+    }
+   ]
+  },
+  "dev-math-1": {
+   "duration": 64.387,
+   "stages": [
+    {
+     "stage": "decode",
+     "seconds": 0.59,
+     "peakVramMb": null,
+     "model": "ffmpeg"
+    },
+    {
+     "stage": "rhythm",
+     "seconds": 1.572,
+     "peakVramMb": 230,
+     "model": "beat-this 1.1.0 final0"
+    },
+    {
+     "stage": "sketch",
+     "seconds": 0.593,
+     "peakVramMb": 38,
+     "model": "btc-large-voca (170 labels)"
+    },
+    {
+     "stage": "sketch",
+     "seconds": 1.534,
+     "peakVramMb": 212,
+     "model": "lv-chordia 1.1.0 submission (301 labels)"
+    },
+    {
+     "stage": "stems",
+     "seconds": 9.448,
+     "peakVramMb": 830,
+     "model": "htdemucs_6s"
+    },
+    {
+     "stage": "notes",
+     "seconds": 2.637,
+     "peakVramMb": null,
+     "model": "basic-pitch 0.4.0 onnx"
+    },
+    {
+     "stage": "store",
+     "seconds": 0.012,
+     "peakVramMb": null,
+     "model": null
+    }
+   ]
+  },
+  "dev-pop-1": {
+   "duration": 82.816,
+   "stages": [
+    {
+     "stage": "decode",
+     "seconds": 0.669,
+     "peakVramMb": null,
+     "model": "ffmpeg"
+    },
+    {
+     "stage": "rhythm",
+     "seconds": 1.576,
+     "peakVramMb": 248,
+     "model": "beat-this 1.1.0 final0"
+    },
+    {
+     "stage": "sketch",
+     "seconds": 0.793,
+     "peakVramMb": 40,
+     "model": "btc-large-voca (170 labels)"
+    },
+    {
+     "stage": "sketch",
+     "seconds": 1.48,
+     "peakVramMb": 280,
+     "model": "lv-chordia 1.1.0 submission (301 labels)"
+    },
+    {
+     "stage": "stems",
+     "seconds": 5.851,
+     "peakVramMb": 830,
+     "model": "htdemucs_6s"
+    },
+    {
+     "stage": "notes",
+     "seconds": 5.695,
+     "peakVramMb": null,
+     "model": "basic-pitch 0.4.0 onnx"
+    },
+    {
+     "stage": "store",
+     "seconds": 0.026,
+     "peakVramMb": null,
+     "model": null
+    }
+   ]
+  },
+  "dev-prog-1": {
+   "duration": 72.6,
+   "stages": [
+    {
+     "stage": "decode",
+     "seconds": 0.759,
+     "peakVramMb": null,
+     "model": "ffmpeg"
+    },
+    {
+     "stage": "rhythm",
+     "seconds": 1.464,
+     "peakVramMb": 246,
+     "model": "beat-this 1.1.0 final0"
+    },
+    {
+     "stage": "sketch",
+     "seconds": 0.994,
+     "peakVramMb": 40,
+     "model": "btc-large-voca (170 labels)"
+    },
+    {
+     "stage": "sketch",
+     "seconds": 1.238,
+     "peakVramMb": 256,
+     "model": "lv-chordia 1.1.0 submission (301 labels)"
+    },
+    {
+     "stage": "stems",
+     "seconds": 7.072,
+     "peakVramMb": 830,
+     "model": "htdemucs_6s"
+    },
+    {
+     "stage": "notes",
+     "seconds": 3.475,
+     "peakVramMb": null,
+     "model": "basic-pitch 0.4.0 onnx"
+    },
+    {
+     "stage": "store",
+     "seconds": 0.02,
+     "peakVramMb": null,
+     "model": null
+    }
+   ]
+  }
+ },
+ "evidenceMade": {
+  "dev-jazz-1": "2026-12-25T03:08:59",
+  "dev-math-1": "2026-12-25T03:09:17",
+  "dev-pop-1": "2026-12-25T03:09:34",
+  "dev-prog-1": "2026-12-25T03:09:50"
+ },
+ "workerWarnings": {
+  "dev-math-1": [
+   "The bar lines are unclear; bars of four beats are a guess."
+  ]
+ },
+ "choices": [
+  "Every measure is weighted by duration and pooled over songs, so a long chord counts more than a short one.",
+  "Root, sevenths and tetrads are mir_eval's own functions, unchanged, against the main label only (no alternates).",
+  "The bass is removed from both labels before those three. mir_eval otherwise adds the bass to the chord's notes, which would mark a model with no slash chords wrong twice. The bass has its own gate.",
+  "mir_eval's tetrads looks inside one octave, so 9ths, 11ths and 13ths reduce to the seventh chord below them: C13, C7b9 and C7 score the same. Two exceptions keep an altered fifth: 7b5 and 7alt.",
+  "Sevenths ignores time where the true chord is not major, minor, maj7, 7, m7 or N.C. The share of time it covers is reported.",
+  "Full label means root, chord type and bass all agree with the label or one of its alternates.",
+  "Top three is the main reading plus the first two alternates. A fourth reading is never looked at.",
+  "A gap in a chart counts as N.C. N.C. against N.C. is right; N.C. against a chord is wrong.",
+  "Bass is the bass of the main reading. Time where the truth is N.C. is left out, since it has no bass.",
+  "X (a chord the model cannot name) and any label outside the 43 chord types are never right as a full label. On root, sevenths and tetrads mir_eval decides, unchanged: X is wrong over every chord, and over N.C. it counts for root only. The same code reads Fern Chord's labels, which have no X.",
+  "Instrument lanes ignore inversion: a guitar's C/E counts as C. The bass lane is right when it shows the note being played or stays on the chord's bass.",
+  "Lanes where the truth has only a melody are not scored.",
+  "Boundaries: repeats of the same chord are merged first, then mir_eval's segmentation scores and a hit rate within 0.25 s."
+ ],
+ "secondsTaken": 80.0
+}
