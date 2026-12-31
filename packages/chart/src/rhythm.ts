@@ -70,18 +70,18 @@ function beatsPerPulse(pulse: number, { beatsPerBar, beatUnit }: Meter): number 
 /**
  * How long the pulse is around one gap. A gap that is no whole number of usual
  * pulses may be a change of tempo, so it is measured by the pulse before or
- * after it when that divides it more evenly. A gap at either end may be cut
- * short, so there only its neighbours can tell. Neighbours that differ among
- * themselves are a stumble of the tracker and say nothing.
+ * after it when that divides it more evenly. For a gap that is cut short only
+ * its neighbours can tell. Neighbours that differ among themselves are a
+ * stumble of the tracker and say nothing.
  */
-function pulseAt(gaps: readonly number[], i: number, usual: number): number {
+function pulseAt(gaps: readonly number[], i: number, usual: number, isCut: boolean): number {
   const gap = gaps[i]!;
   const sides = [gaps.slice(Math.max(0, i - 4), i), gaps.slice(i + 1, i + 5)].flatMap((side) => {
     const pulse = median(side);
     const steady = side.filter((g) => Math.abs(g / pulse - 1) < 0.15).length;
     return side.length > 1 && steady >= 0.75 * side.length ? [pulse] : [];
   });
-  if (i === 0 || i === gaps.length - 1) return sides[0] ?? usual;
+  if (isCut) return sides[0] ?? usual;
   const uneven = (pulse: number) => Math.abs(gap / pulse - Math.max(1, Math.round(gap / pulse)));
   // About half a beat is the tracker counting double for a moment.
   if (gap < 0.55 * usual || uneven(usual) < 0.2) return usual;
@@ -92,20 +92,30 @@ function pulseAt(gaps: readonly number[], i: number, usual: number): number {
 function countRegion(pulse: readonly number[], start: number, end: number, meter: Meter): CountedBeat[] {
   const points = [start, ...pulse.filter((t) => t > start + EPS && t < end - EPS), end];
   const gaps = gapsOf(points);
-  const typical = median(gaps.length > 2 ? gaps.slice(1, -1) : gaps);
+  // Counted like the rest of the song, unless the tempo is clearly another from here on. Where the stretch
+  // ends must not matter, or marking what comes after it would change the bars in it.
+  // A scrap of sound with a single beat has no pulse but its own length.
+  const usual = median(gapsOf(pulse)) || median(gaps);
+  const own = median(gapsOf(pulse.filter((t) => t > start - EPS).slice(0, 17)));
+  const typical = own === 0 || Math.abs(own / usual - 1) < 0.15 ? usual : own;
   const perPulse = beatsPerPulse(typical, meter);
   const step = Math.min(1, perPulse);
-  // Where each pulse falls, counted in beats. Only the ends may cut a beat short.
+  // Where each pulse falls, counted in beats. Only an end between two pulses may cut a beat short.
+  const isOff = (time: number) => time - (pulse[lastAtOrBefore(pulse, time)] ?? -Infinity) > EPS;
   const at = [0];
   gaps.forEach((gap, i) => {
-    const n = (gap / pulseAt(gaps, i, typical)) * perPulse;
+    const isCut = (i === 0 && isOff(start)) || (i === gaps.length - 1 && isOff(end));
+    const pulses = gap / pulseAt(gaps, i, typical, isCut);
+    // A slower pulse is still one pulse, however many beats it holds.
+    const isEven = !isCut && pulses > 0.75 && Math.abs(pulses - Math.round(pulses)) < 0.25;
+    const n = (isEven ? Math.round(pulses) : pulses) * perPulse;
     const whole = Math.max(step, Math.round(n / step) * step);
-    const isEnd = i === 0 || i === gaps.length - 1;
-    at.push(at[i]! + (isEnd && Math.abs(n - whole) > 0.3 * step ? Math.max(0.25, Math.round(n * 4) / 4) : whole));
+    at.push(at[i]! + (isCut && Math.abs(n - whole) > 0.3 * step ? Math.max(0.25, Math.round(n * 4) / 4) : whole));
   });
   const beats: CountedBeat[] = [];
   let i = 0;
-  for (let n = 0; n < at.at(-1)! - 0.3; n++) {
+  // Even a scrap at the end of the song is a bar with a first beat.
+  for (let n = 0; n === 0 || n < at.at(-1)! - 0.3; n++) {
     while (at[i + 1]! <= n) i++;
     const time = points[i]! + ((n - at[i]!) / (at[i + 1]! - at[i]!)) * gaps[i]!;
     beats.push({ time, beatInBar: (n % meter.beatsPerBar) + 1, downbeat: n % meter.beatsPerBar === 0 });
@@ -117,11 +127,11 @@ function countRegion(pulse: readonly number[], start: number, end: number, meter
 function settle(pulse: readonly number[], time: number): number {
   const i = lastAtOrBefore(pulse, time);
   if (i < 0) return pulse[0]!;
-  const next = pulse[i + 1];
-  if (next === undefined) return pulse[i]!;
+  // Past the last beat a bar may still start half a beat on, where the next beat would have been halved.
+  const next = pulse[i + 1] ?? pulse[i]! + (pulse[i]! - (pulse[i - 1] ?? pulse[i]! - 1));
   const share = (time - pulse[i]!) / (next - pulse[i]!);
   if (share < 0.15) return pulse[i]!;
-  if (share > 0.85) return next;
+  if (share > 0.85) return pulse[i + 1] ?? time;
   return Math.abs(share - 0.5) < 0.1 ? (pulse[i]! + next) / 2 : time;
 }
 
@@ -211,6 +221,11 @@ export function buildRhythm(evidence: Evidence, edits: Pick<ChartEdits, "meters"
   const quarters = bars.slice(0, -1).map((bar) => ((bar.end - bar.start) / bar.beats.length) * (bar.beatUnit / 4));
   const tempoBpm = edited && quarters.length ? Math.round(600 / median(quarters)) / 10 : evidence.rhythm.tempoBpm;
   return { pulse, bars, tempoBpm, engineBeats };
+}
+
+/** True when the song starts with part of a bar, which is then not counted. */
+export function hasPickup([first, second]: readonly RhythmBar[]): boolean {
+  return first !== undefined && second !== undefined && !first.edited && first.beats.length < first.beatsPerBar;
 }
 
 /** The evidence with the corrected rhythm in place, ready for the engine. */

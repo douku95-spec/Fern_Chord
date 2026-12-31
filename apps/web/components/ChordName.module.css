@@ -1,7 +1,19 @@
 .chord,
-.note {
+.stacked,
+.key {
   white-space: nowrap;
   font-variant-numeric: lining-nums;
+}
+
+.stacked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.under {
+  font-size: 0.72em;
+  line-height: 1.25;
 }
 
 .base {
@@ -16,17 +28,6 @@
   transform: translateY(-0.62em);
   transform-origin: left bottom;
   animation: unfurl var(--motion-grow) var(--ease-grow);
-}
-
-/* Inside a one-beat leaf there is no room beside the root, so the extension goes below it. */
-@container (max-width: 40px) {
-  .raised {
-    display: block;
-    margin: 0;
-    font-size: 0.6875rem;
-    line-height: 1.2;
-    transform: none;
-  }
 }
 
 .slash {

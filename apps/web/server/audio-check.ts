@@ -3,6 +3,7 @@
  * worth giving to the worker. The worker still decodes it and has the last word.
  */
 import { open, type FileHandle } from "node:fs/promises";
+import type { ProjectMeta } from "../../../contracts/project.ts";
 import { MAX_SECONDS } from "./config.ts";
 import { ApiError, NEXT_STEP } from "./errors.ts";
 
@@ -88,8 +89,8 @@ function startsFrames(b: Buffer, at: number, count: number): boolean {
   return true;
 }
 
-/** Returns the length in seconds, or throws when the file is clearly damaged or too long. */
-export async function checkAudio(file: string, format: AudioFormat): Promise<number> {
+/** Returns the length, or throws when the file is clearly damaged or too long. */
+export async function checkAudio(file: string, format: AudioFormat): Promise<Length> {
   const handle = await open(file, "r");
   try {
     const { size } = await handle.stat();
@@ -112,21 +113,39 @@ export async function checkWavStart(head: Buffer, size: number): Promise<void> {
   if (length) judge(length);
 }
 
-function judge({ seconds, stated }: Length): number {
+function judge(length: Length): Length {
+  const { seconds, stated } = length;
   if (seconds > MAX_SECONDS + 0.5) {
     throw refuse("too-long", `This song is ${Math.ceil(seconds / 60)} minutes long. The limit is 20 minutes.`);
   }
   if (seconds < 0.5) throw tooShort();
   if (stated && seconds < 0.5 * stated) throw cutShort(seconds, stated);
-  return seconds;
+  return length;
 }
 
-interface Length {
+const clock = (seconds: number) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
+
+/** Only when it is plain to hear: whole files can be a few frames off what they say about themselves. */
+export function cutShortWarning({ seconds, stated }: Length): ProjectMeta["warning"] {
+  if (!stated || stated - seconds < Math.max(2, 0.02 * stated)) return null;
+  return {
+    what: `This recording seems to be cut short: ${clock(seconds)} of ${clock(stated)} is there.`,
+    next: "If that is not right, copy the file again and add it once more.",
+  };
+}
+
+export interface Length {
   /** What is really there. */
   seconds: number;
   /** What the file says about itself, or null. */
   stated: number | null;
 }
+
+/**
+ * Programs that stream a WAV cannot go back to fill in the length. They leave it
+ * at zero, or near the highest number of 32 or 31 bits. No upload is that large.
+ */
+const UNKNOWN_FROM = 0x7fff0000;
 
 /** `read` gives 24 bytes from a position. When it gives null, that part is not here yet, and neither is an answer. */
 async function measureWav(size: number, read: (at: number) => Promise<Buffer> | Buffer | null): Promise<Length | null> {
@@ -145,8 +164,7 @@ async function measureWav(size: number, read: (at: number) => Promise<Buffer> | 
     if (tag(head, 0) === "data") {
       if (!bytesPerSecond) throw damaged();
       const there = size - at - 8;
-      // Programs that stream a WAV leave the length at zero or at its highest value.
-      const known = length > 0 && length < 0xffffff00;
+      const known = length > 0 && length < UNKNOWN_FROM;
       return { seconds: (known ? Math.min(length, there) : there) / bytesPerSecond, stated: known ? length / bytesPerSecond : null };
     }
     at += 8 + length + (length % 2);

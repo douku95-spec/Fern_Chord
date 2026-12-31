@@ -1,0 +1,143 @@
+.dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: var(--border-hair);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.dialog[open] {
+  animation: rise var(--motion-grow) var(--ease-grow);
+}
+
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-right: calc(var(--space-1) * -1);
+}
+
+.head h2 {
+  font: var(--type-title);
+  font-size: 1.375rem;
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+}
+
+.set {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.set legend {
+  margin-bottom: var(--space-half);
+  padding: 0;
+  font: var(--type-label);
+}
+
+.choice {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  min-height: 2rem;
+  padding: 0.25rem 0;
+  font: var(--type-body);
+  cursor: pointer;
+}
+
+.choice input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--primary);
+  transform: translateY(0.1875rem);
+}
+
+.choice small {
+  display: block;
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.note {
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.warning {
+  padding: var(--space-1) var(--space-2);
+  border-left: 3px solid var(--warm);
+  background: var(--raised);
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.keys {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--type-body);
+}
+
+.keys tr {
+  border-top: var(--border-hair);
+}
+
+.keys th {
+  padding: 0.4375rem 0;
+  font: inherit;
+  text-align: left;
+}
+
+.keys td {
+  padding: 0.4375rem 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.keys kbd {
+  display: inline-block;
+  min-width: 1.5rem;
+  padding: 0.1875rem 0.4375rem;
+  border: var(--border-control);
+  border-radius: 4px;
+  font: var(--type-note);
+  text-align: center;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@media (max-width: 719px) {
+  .inside {
+    padding-inline: var(--space-2);
+  }
+
+  .choice {
+    min-height: 2.75rem;
+  }
+}

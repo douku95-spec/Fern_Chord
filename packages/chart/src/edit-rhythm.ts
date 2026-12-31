@@ -1,6 +1,6 @@
 import type { ChartEdits, Evidence, MeterRegion } from "./contract.ts";
 import { done, refuse, type EditResult } from "./edit-chords.ts";
-import { buildRhythm, EPS, lastAtOrBefore, median, type Meter } from "./rhythm.ts";
+import { buildRhythm, EPS, hasPickup, lastAtOrBefore, median, type Meter, type RhythmBar } from "./rhythm.ts";
 import { barAt, type Chart } from "./view.ts";
 
 const byStart = (a: { start: number }, b: { start: number }) => a.start - b.start;
@@ -37,33 +37,173 @@ export function setDownbeat(edits: ChartEdits, chart: Chart, time: number, optio
   return done({ ...edits, meters: [...meters, { start, ...meter }].sort(byStart) });
 }
 
+/** What a new time signature did to the bars, for a screen to tell. */
+export interface MeterChange {
+  /** Whole bars of the new meter, and where they end. */
+  bars: number;
+  end: number;
+  /** The bar lines after them: where they were, moved, or none because the song or the next marked meter comes first. */
+  later: "same" | "moved" | "none";
+  /** A bar the change left shorter than its meter, with its length in beats. */
+  shortBar: { start: number; beats: number } | null;
+  /** All of this in a sentence or two, ready to show. */
+  note: string;
+}
+
+export type MeterResult = { ok: true; edits: ChartEdits; change: MeterChange } | { ok: false; message: string };
+
+/** Marks closer than this are one mark: tapping a new tempo moves bar lines a little. */
+const SAME_PLACE = 0.1;
+
 /**
- * Sets the time signature from the bar at `time` on. It lasts until the next
- * marked meter, or until the bar line closest to `until`, where the old meter returns.
+ * Sets the time signature from the bar at `time` on: for a number of `bars`
+ * counted in the new meter, for the whole number of bars that ends closest to
+ * `until`, or else to the next marked meter. After a counted stretch the old
+ * meter returns at once. `later` says what happens to the bar lines after it:
+ * "recount" lets them follow on, up to the next meter a person marked; "keep"
+ * leaves them where they are, with a short bar in the gap if there is one.
  */
-export function changeMeter(edits: ChartEdits, chart: Chart, time: number, meter: Meter, options: { until?: number } = {}): EditResult {
+export function changeMeter(
+  edits: ChartEdits, chart: Chart, time: number, meter: Meter,
+  options: { bars?: number; until?: number; later?: "keep" | "recount" } = {},
+): MeterResult {
   const { beatsPerBar, beatUnit } = meter;
+  const { bars, until, later = "recount" } = options;
+  const no = (message: string): MeterResult => ({ ok: false, message });
   if (!Number.isInteger(beatsPerBar) || beatsPerBar < 1 || beatsPerBar > 32 || ![2, 4, 8, 16].includes(beatUnit)) {
-    return refuse("Use 1 to 32 beats over 2, 4, 8 or 16, such as 7/8.");
+    return no("Use 1 to 32 beats over 2, 4, 8 or 16, such as 7/8.");
   }
-  if (chart.bars.length === 0) return refuse("There are no beats yet. Tap the tempo first.");
-  const start = barAt(chart, time).start;
+  if (chart.bars.length === 0) return no("There are no beats yet. Tap the tempo first.");
+  if (bars !== undefined && !(Number.isInteger(bars) && bars > 0)) return no("Use a whole number of bars, 1 or more.");
+  const { index, start } = barAt(chart, time);
+  if (chart.durationSec - start < SAME_PLACE) return no("The song ends here. Choose an earlier bar.");
   const region: MeterRegion = { start, beatsPerBar, beatUnit };
-  const { until } = options;
-  if (until === undefined || until >= chart.durationSec - EPS) {
-    const next = until === undefined ? edits.meters.find((m) => m.start > start + EPS)?.start : undefined;
-    const others = edits.meters.filter((m) => m.start < start - EPS || (next !== undefined && m.start >= next));
-    return done({ ...edits, meters: [...others, region].sort(byStart) });
+  const before = edits.meters.filter((m) => m.start < start - SAME_PLACE);
+  const rhythmOf = (meters: readonly MeterRegion[]) => buildRhythm(chart.song.evidence, { beats: edits.beats, meters: [...meters] }).bars;
+  const finish = (after: readonly MeterRegion[], count: number): MeterResult => {
+    const meters = [...before, region, ...after].sort(byStart);
+    return { ok: true, edits: { ...edits, meters }, change: describe(chart.song.rhythm.bars, rhythmOf(meters), region, count, after) };
+  };
+
+  const isOpen = bars === undefined && (until === undefined || until >= chart.durationSec - EPS);
+  if (isOpen) return finish(until === undefined ? edits.meters.filter((m) => m.start > start + SAME_PLACE) : [], Infinity);
+  if (until !== undefined && until <= start + EPS) return no("The new meter has to end after it starts.");
+
+  const lines = rhythmOf([...before, region]).map((bar) => bar.start).filter((t) => t > start + EPS);
+  const near = (points: readonly number[], t: number) => points.reduce((best, p, i) => (Math.abs(p - t) < Math.abs(points[best]! - t) ? i : best), 0);
+  let count = bars ?? near(lines, until!) + 1;
+  if (bars === undefined && later === "keep") {
+    // The stretch is fixed here, so only whole bars that fit in it count.
+    count = lines.filter((t) => t <= until! + SAME_PLACE).length;
+    if (count === 0) return no(`One bar of ${beatsPerBar}/${beatUnit} is longer than this stretch. Choose more bars.`);
   }
-  if (until <= start + EPS) return refuse("The new meter has to end after it starts.");
-  const kept = edits.meters.filter((m) => m.start < start - EPS || m.start > until + EPS);
-  const bars = buildRhythm(chart.song.evidence, { beats: edits.beats, meters: [...kept, region].sort(byStart) }).bars;
-  const lines = bars.map((bar) => bar.start).filter((t) => t > start + EPS);
-  if (lines.length === 0) return done({ ...edits, meters: [...kept, region].sort(byStart) });
-  const end = lines.reduce((best, t) => (Math.abs(t - until) < Math.abs(best - until) ? t : best));
-  const after: MeterRegion = { start: end, ...meterOf(chart, until) };
-  const meets = kept.some((m) => Math.abs(m.start - end) < 0.1);
-  return done({ ...edits, meters: [...kept, region, ...(meets ? [] : [after])].sort(byStart) });
+  const line = lines[count - 1];
+  if (line === undefined) return finish([], count);
+
+  const oldLines = [...chart.bars.map((bar) => bar.start), chart.durationSec];
+  const oldEnd = bars === undefined ? oldLines[near(oldLines, until!)]! : (oldLines[index + bars] ?? chart.durationSec);
+  const endAt = (end: number): MeterResult => {
+    if (later === "keep") {
+      const next = chart.song.rhythm.bars.findIndex((bar) => bar.start > end - SAME_PLACE);
+      const rest = next < 0 ? [] : chart.song.rhythm.bars.slice(next);
+      const gap = (rest[0]?.start ?? chart.durationSec) - end;
+      const filler = gap > SAME_PLACE ? [{ start: end, ...meterOf(chart, end) }] : [];
+      return finish([...filler, ...holdBars(rest, (marks) => rhythmOf([...before, region, ...filler, ...marks]))], count);
+    }
+    const from = Math.max(end, oldEnd);
+    const old = meterOf(chart, from + SAME_PLACE / 2);
+    const goesOn = old.beatsPerBar === beatsPerBar && old.beatUnit === beatUnit;
+    return finish([...(goesOn ? [] : [{ start: end, ...old }]), ...edits.meters.filter((m) => m.start > from + SAME_PLACE)], count);
+  };
+  const first = endAt(line);
+  const holds = (result: MeterResult) => result.ok && result.change.bars === count && !(later === "keep" && result.change.later === "moved");
+  if (holds(first)) return first;
+  // Where the tracked pulse stumbles, the last bar can lose a beat to its neighbour. An end a little to the side saves it.
+  const beat = (line - (lines[count - 2] ?? start)) / beatsPerBar;
+  for (const share of [0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1]) {
+    const other = endAt(line + share * beat);
+    if (holds(other)) return other;
+  }
+  return first;
+}
+
+const barFrom = (bars: readonly RhythmBar[], time: number) => bars.find((bar) => Math.abs(bar.start - time) < SAME_PLACE);
+
+/**
+ * The marks that keep bars where they are. One mark is enough while they are
+ * even; where a line would still move, the bar there gets a mark of its own.
+ */
+function holdBars(bars: readonly RhythmBar[], rebuild: (marks: MeterRegion[]) => RhythmBar[]): MeterRegion[] {
+  const meters = new Map<RhythmBar, number>();
+  bars.forEach((bar, i) => {
+    const before = bars[i - 1];
+    if (!before || before.beatsPerBar !== bar.beatsPerBar || before.beatUnit !== bar.beatUnit) meters.set(bar, bar.beatsPerBar);
+  });
+  const marks = () => Array.from(meters, ([{ start, beatUnit }, beatsPerBar]): MeterRegion => ({ start, beatsPerBar, beatUnit })).sort(byStart);
+  for (;;) {
+    const now = rebuild(marks());
+    const within = (bar: RhythmBar) => now.filter((b) => b.start > bar.start - SAME_PLACE && b.start < bar.end - SAME_PLACE);
+    const at = bars.findIndex((bar) => !barFrom(now, bar.start) || within(bar).length > 1);
+    if (at < 0) return marks();
+    const moved = bars[at]!;
+    const beats = barFrom(now, moved.start) ? Math.min(32, within(moved).reduce((n, bar) => n + bar.beats.length, 0)) : moved.beatsPerBar;
+    if (meters.get(moved) === beats) return marks();
+    meters.set(moved, beats);
+    const next = bars[at + 1];
+    if (next && !meters.has(next)) meters.set(next, next.beatsPerBar);
+  }
+}
+
+const beatsInWords = (n: number) => {
+  const half = n % 1 ? "½" : "";
+  return n < 1 ? "half a beat" : `${Math.floor(n)}${half} beat${n === 1 ? "" : "s"}`;
+};
+
+/** The last beat of a bar may be cut short, so it is measured by the others, or by a bar of the same kind. */
+function lengthInBeats(bar: RhythmBar, bars: readonly RhythmBar[]): number {
+  const gaps = (b: RhythmBar) => b.beats.slice(1).map((beat, i) => beat.time - b.beats[i]!.time);
+  const at = bars.indexOf(bar);
+  const like = bar.beats.length > 1 ? bar : (bars.slice(at + 1).find((b) => b.beatUnit === bar.beatUnit && b.beats.length > 1) ?? bars.slice(0, at).findLast((b) => b.beatUnit === bar.beatUnit && b.beats.length > 1));
+  return like ? bar.beats.length - 1 + (bar.end - bar.beats.at(-1)!.time) / median(gaps(like)) : bar.beats.length;
+}
+
+/** Compares the bars before and after a change of meter. */
+function describe(
+  old: readonly RhythmBar[], now: readonly RhythmBar[], region: MeterRegion, asked: number, after: readonly MeterRegion[],
+): MeterChange {
+  const name = `${region.beatsPerBar}/${region.beatUnit}`;
+  const numberOf = (i: number) => i + (hasPickup(now) ? 0 : 1);
+  const first = now.findIndex((bar) => bar.start > region.start - SAME_PLACE);
+  const stop = after[0] ? after[0].start - SAME_PLACE : Infinity;
+  let next = first;
+  while (next < now.length && next - first < asked && now[next]!.start < stop) next++;
+  const inside = now.slice(first, next);
+  const rest = now.slice(next);
+  const end = rest[0]?.start ?? now.at(-1)!.end;
+
+  const cut = now.slice(first, -1).find((bar, i) => {
+    // Where the tempo changes, the last beat of a whole bar is shorter than the others too.
+    if (i < inside.length) return bar.beats.length < bar.beatsPerBar;
+    const was = barFrom(old, bar.start);
+    return lengthInBeats(bar, now) < bar.beatsPerBar - 0.4 && !(was && Math.abs(was.end - bar.end) < SAME_PLACE);
+  });
+  const shortBar = cut ? { start: cut.start, beats: Math.max(0.5, Math.round(lengthInBeats(cut, now) * 2) / 2) } : null;
+
+  const beyond = (bars: readonly RhythmBar[]) => bars.filter((bar) => bar.start > end + SAME_PLACE);
+  const stays = beyond(old).every((bar) => barFrom(now, bar.start)) && beyond(now).every((bar) => barFrom(old, bar.start));
+  const later = rest.length === 0 ? "none" : stays ? "same" : "moved";
+
+  const whole = inside.filter((bar) => bar !== cut).length;
+  const [from, to] = [numberOf(first), numberOf(first + Math.max(1, whole) - 1)];
+  const which = from === to ? (from === 0 ? "The first bar is" : `Bar ${from} is`) : from === 0 ? `Everything up to bar ${to} is` : `Bars ${from} to ${to} are`;
+  const notes = [`${which} now ${name}${rest.length === 0 ? ", up to the end" : ""}.`];
+  const short = shortBar && `${beatsInWords(shortBar.beats)}`;
+  const marked = cut && after.find((m) => Math.abs(m.start - cut.end) < SAME_PLACE);
+  if (later === "same") notes.push(short ? `A short bar of ${short} follows, so the bar lines after it stay where they were.` : "The bar lines after that stay where they were.");
+  else if (later === "moved" && marked) {
+    notes.push(`The bar lines after that moved along, up to the time signature at bar ${numberOf(now.findIndex((bar) => Math.abs(bar.start - marked.start) < SAME_PLACE))}. That one stays, so the bar before it has only ${short}.`);
+  } else if (later === "moved") notes.push("The bar lines after that moved along.");
+  return { bars: whole, end, later, shortBar, note: notes.join(" ") };
 }
 
 /** Back to the detected beats and bar lines. */

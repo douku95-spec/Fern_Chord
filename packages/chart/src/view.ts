@@ -1,10 +1,10 @@
-import { atDetail, transpose, type NotationStyle } from "@fern/theory";
+import { atDetail, hasTwoNames, transpose, type NotationStyle } from "@fern/theory";
 import type {
   Chord, ChartEdits, ChordOverride, Confidence, Evidence, KeyRegion, LaneName, MeterRegion, PitchedStem, ViewSettings,
 } from "./contract.ts";
 import { keyLabel, nameKeys, Namer, type ChordLabel, type HeardNote, type NamedKey, type ToneLabel } from "./names.ts";
-import { EPS, lastAtOrBefore, Lattice, type Rhythm } from "./rhythm.ts";
-import { deriveSong, LANES, layOverrides, type LaidEvent, type Song } from "./song.ts";
+import { EPS, hasPickup, lastAtOrBefore, Lattice, type Rhythm } from "./rhythm.ts";
+import { deriveSong, hasSound, INSTRUMENTS, isFound, isShown, LANES, layOverrides, type LaidEvent, type Song } from "./song.ts";
 
 /** A place in the music, as a musician counts it. */
 export interface Position {
@@ -99,6 +99,8 @@ export interface ChartKey {
   /** Transposed, like everything shown. */
   tonic: number;
   mode: KeyRegion["mode"];
+  /** Which name is shown where the key has two, such as F♯ or G♭ major. Absent for the other keys. */
+  spelling?: KeyRegion["spelling"];
   /** "D♭ major" */
   text: string;
   /** "Db major" */
@@ -116,6 +118,17 @@ export interface ChartSection {
   end: number;
 }
 
+/** An instrument that can have a lane, for a switch per instrument. The vocals have their own switch. */
+export interface ChartInstrument {
+  name: (typeof INSTRUMENTS)[number];
+  /** Judged to play in the recording. */
+  found: boolean;
+  /** Its lane is in `lanes`. */
+  shown: boolean;
+  /** Something was heard, so the lane can be shown. */
+  heard: boolean;
+}
+
 export interface Chart {
   durationSec: number;
   /** Quarter notes per minute. */
@@ -126,8 +139,10 @@ export interface Chart {
   provisional: boolean;
   includeVocals: boolean;
   view: ViewSettings;
-  /** Combined first. Lanes of instruments that are not there are left out. */
+  /** Combined first. Lanes of instruments that are not there, or that a person hid, are left out. */
   lanes: ChartLane[];
+  /** Empty while `provisional`. */
+  instruments: ChartInstrument[];
   bars: ChartBar[];
   meters: ChartMeter[];
   keys: ChartKey[];
@@ -169,8 +184,7 @@ function buildSections(edits: ChartEdits, rhythm: Rhythm, duration: number): Cha
 }
 
 function buildBars(rhythm: Rhythm, keys: ChartKey[], sections: ChartSection[]): ChartBar[] {
-  const [first, second] = rhythm.bars;
-  const pickup = first !== undefined && second !== undefined && !first.edited && first.beats.length < first.beatsPerBar;
+  const pickup = hasPickup(rhythm.bars);
   const changes = keys.filter((k, i) => k.text !== keys[i - 1]?.text);
   return rhythm.bars.map((bar, index) => {
     const before = rhythm.bars[index - 1];
@@ -205,7 +219,7 @@ function locate(bars: readonly ChartBar[], starts: readonly number[], time: numb
  * Everything the screens show, from the evidence, a person's edits and the view
  * settings. The same input always gives the same chart. Only a new evidence
  * object or an edit to the rhythm, the keys or the vocals switch runs the
- * engine again (about a third of a second for a long song); everything else,
+ * engine again (about 0.15 s for a four-minute song); everything else,
  * transposing and the capo included, reuses what it found.
  */
 export function buildChart(evidence: Evidence, edits: ChartEdits, view: ViewSettings, style: NotationStyle = {}): Chart {
@@ -223,6 +237,7 @@ export function buildChart(evidence: Evidence, edits: ChartEdits, view: ViewSett
     end: k.end,
     tonic: k.tonic,
     mode: k.mode,
+    ...(hasTwoNames(k) && { spelling: k.tonicName.endsWith("#") ? "sharp" : "flat" }),
     ...keyLabel(k),
     shapes: shapeKeys && keyLabel(shapeKeys[i]!).text,
     edited: (edits.keys ?? []).some((e) => Math.abs(e.start - k.start) <= EPS && Math.abs(e.end - k.end) <= EPS),
@@ -240,11 +255,11 @@ export function buildChart(evidence: Evidence, edits: ChartEdits, view: ViewSett
       while (keyIndex < named.length - 1 && named[keyIndex + 1]!.start <= e.start + EPS) keyIndex++;
       const key = named[keyIndex]!;
       const shapeKey = shapeKeys?.[keyIndex] ?? null;
-      const next = events[i + 1]?.chord?.root;
-      const nextRoot = (by: number) => (next === undefined ? null : (((next + by) % 12) + 12) % 12);
+      const next = (by: number) => transpose(events[i + 1]?.chord ?? null, by);
       const name = (chord: Chord | null, by: number, inKey: NamedKey): ChordLabel =>
-        e.kind === "note" && !chord ? namer.note((((e.bassPc! + by) % 12) + 12) % 12, inKey) : namer.chord(shown(chord, by), inKey, nextRoot(by));
+        e.kind === "note" && !chord ? namer.note((((e.bassPc! + by) % 12) + 12) % 12, inKey) : namer.chord(shown(chord, by), inKey, next(by));
       const chord = shown(e.chord, semitones);
+      const heard = namer.heard(chord, key, next(semitones));
       return {
         id: `${lane}@${e.start.toFixed(3)}`,
         lane,
@@ -257,8 +272,8 @@ export function buildChart(evidence: Evidence, edits: ChartEdits, view: ViewSett
         note: e.kind === "note" ? e.bassPc : null,
         label: name(e.chord, semitones, key),
         shape: shapeKey && name(e.chord, semitones - capo, shapeKey),
-        tones: chord ? namer.tones(chord, key, nextRoot(semitones)) : [],
-        bass: e.bassPc === null ? null : namer.bassNote((((e.bassPc + semitones) % 12) + 12) % 12, chord, key, nextRoot(semitones)),
+        tones: chord ? namer.tones(chord, key, next(semitones)) : [],
+        bass: e.bassPc === null ? null : namer.bassNote((((e.bassPc + semitones) % 12) + 12) % 12, chord, key, next(semitones)),
         confidence: e.confidence,
         edited: e.override?.origin ?? null,
         overrideId: e.override?.id ?? null,
@@ -266,14 +281,14 @@ export function buildChart(evidence: Evidence, edits: ChartEdits, view: ViewSett
           r.chord
             ? [{
                 chord: r.chord,
-                label: namer.chord(shown(r.chord, semitones), key, nextRoot(semitones)),
-                shape: shapeKey && namer.chord(shown(r.chord, semitones - capo), shapeKey, nextRoot(semitones - capo)),
+                label: namer.chord(shown(r.chord, semitones), key, next(semitones)),
+                shape: shapeKey && namer.chord(shown(r.chord, semitones - capo), shapeKey, next(semitones - capo)),
                 score: r.score,
               }]
             : [],
         ),
         notesHeard: Object.fromEntries(
-          Object.entries(e.notesHeard).map(([stem, notes]) => [stem, notes.map((midi) => namer.heard(midi + semitones, chord, key, nextRoot(semitones)))]),
+          Object.entries(e.notesHeard).map(([stem, notes]) => [stem, notes.map((midi) => heard(midi + semitones))]),
         ),
       };
     });
@@ -286,7 +301,11 @@ export function buildChart(evidence: Evidence, edits: ChartEdits, view: ViewSett
     provisional: evidence.notes === null,
     includeVocals: edits.includeVocals,
     view: { detail: view.detail, transpose: semitones, capo },
-    lanes: LANES.flatMap((name) => (laid[name] ? [{ name, events: buildLane(name, laid[name]) }] : [])),
+    instruments: evidence.notes === null ? [] : INSTRUMENTS.map((name) => {
+      const heard = hasSound(song, name);
+      return { name, found: isFound(evidence, name), shown: heard && isShown(name, evidence, edits), heard };
+    }),
+    lanes: LANES.flatMap((name) => (laid[name] && isShown(name, evidence, edits) ? [{ name, events: buildLane(name, laid[name]) }] : [])),
     bars,
     meters: buildMeters(rhythm),
     keys,

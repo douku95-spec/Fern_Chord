@@ -1,5 +1,4 @@
-import type { ChordView, NoteName } from "../lib/chords.ts";
-import { noteSpoken } from "../lib/chords.ts";
+import type { ChordLabel } from "@fern/chart";
 import s from "./ChordName.module.css";
 
 /**
@@ -24,52 +23,63 @@ function Sign({ sharp }: { sharp: boolean }) {
   );
 }
 
+/** Any text with true signs in it: "B♭3", "G♭ major". */
 export function Signed({ text }: { text: string }) {
   return text.split(/([♭♯])/).map((part, i) => (part === "♭" || part === "♯" ? <Sign key={i} sharp={part === "♯"} /> : part));
 }
 
-export function Note({ note, octave }: { note: NoteName; octave?: number }) {
-  return (
-    <span className={s.note}>
-      {note.letter}
-      {Array.from({ length: Math.abs(note.accidental) }, (_, i) => (
-        <Sign key={i} sharp={note.accidental > 0} />
-      ))}
-      {octave}
-    </span>
-  );
+interface Props {
+  label: ChordLabel;
+  /** Where nothing else names it for a screen reader. */
+  speak?: boolean;
+  /** Two lines, for a narrow leaf: the extension and the bass go under the root. */
+  stacked?: boolean;
 }
 
-/** A chord symbol with a raised extension. Pass `speak` where no label names it already. */
-export function ChordName({ view, speak = false }: { view: ChordView; speak?: boolean }) {
+/** A chord symbol with a raised extension. */
+export function ChordName({ label, speak = false, stacked = false }: Props) {
+  const slash = label.bass && (
+    <span className={s.slash}>
+      /<Signed text={label.bass} />
+    </span>
+  );
   return (
     <>
-      <span className={s.chord} aria-hidden="true">
-        <Note note={view.root} />
-        {view.base && <span className={s.base}>{view.base}</span>}
-        {view.raised && (
-          <span className={s.raised} key={view.raised}>
-            <Signed text={view.raised} />
-          </span>
-        )}
-        {view.bass && (
-          <span className={s.slash}>
-            /<Note note={view.bass} />
-          </span>
+      <span className={stacked ? s.stacked : s.chord} aria-hidden="true">
+        <span>
+          <Signed text={label.root} />
+          {label.base && <span className={s.base}>{label.base}</span>}
+        </span>
+        {stacked ? (
+          (label.raised || slash) && (
+            <span className={s.under}>
+              <Signed text={label.raised} />
+              {slash}
+            </span>
+          )
+        ) : (
+          <>
+            {label.raised && (
+              <span className={s.raised} key={label.raised}>
+                <Signed text={label.raised} />
+              </span>
+            )}
+            {slash}
+          </>
         )}
       </span>
-      {speak && <span className="vh">{view.spoken}</span>}
+      {speak && <span className="vh">{label.spoken}</span>}
     </>
   );
 }
 
-export function KeyName({ tonic, mode }: { tonic: NoteName; mode: string }) {
+export function KeyName({ text, spoken }: { text: string; spoken: string }) {
   return (
     <>
-      <span aria-hidden="true">
-        <Note note={tonic} /> {mode}
+      <span aria-hidden="true" className={s.key}>
+        <Signed text={text} />
       </span>
-      <span className="vh">{`${noteSpoken(tonic)} ${mode}`}</span>
+      <span className="vh">{spoken}</span>
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { mod12, type Key } from "@fern/theory";
+import { hasTwoNames, mod12, type Key } from "@fern/theory";
 import type { ChartEdits, KeyRegion, Section } from "./contract.ts";
 import { done, nextId, refuse, type EditResult } from "./edit-chords.ts";
 import { EPS } from "./rhythm.ts";
@@ -22,14 +22,18 @@ function clear<T extends Range>(items: readonly T[], { start, end }: Range): T[]
 
 /**
  * Sets the key of a stretch, from bar line to bar line. The key is given as the
- * chart shows it, so transposed. The estimated keys stay in force elsewhere.
+ * chart shows it, so transposed. `spelling` chooses between F♯ and G♭ major, and
+ * between D♯ and E♭ minor; without it the name follows the song. The estimated
+ * keys stay in force elsewhere. A key from bar 1 on holds for the pickup too.
  */
-export function setKey(edits: ChartEdits, chart: Chart, range: Range, key: Pick<Key, "tonic" | "mode">): EditResult {
-  const whole = range.start <= (chart.bars[0]?.start ?? 0) + EPS;
+export function setKey(edits: ChartEdits, chart: Chart, range: Range, key: Pick<Key, "tonic" | "mode" | "spelling">): EditResult {
+  const whole = range.start <= (chart.bars.find((bar) => bar.number === 1)?.start ?? 0) + EPS;
   const start = whole ? 0 : barLine(chart, range.start);
   const end = barLine(chart, range.end);
   if (end <= start + EPS) return refuse("Choose at least one bar for this key.");
-  const region: KeyRegion = { start, end, tonic: mod12(key.tonic - chart.view.transpose), mode: key.mode };
+  // Stored even where the key itself has one name: transposed, it is a key with two that was chosen.
+  const spelling = key.spelling && hasTwoNames(key) ? { spelling: key.spelling } : {};
+  const region: KeyRegion = { start, end, tonic: mod12(key.tonic - chart.view.transpose), mode: key.mode, ...spelling };
   const keys = [...clear(edits.keys ?? [], region), region].sort((a, b) => a.start - b.start);
   return done({ ...edits, keys });
 }

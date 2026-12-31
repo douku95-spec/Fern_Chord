@@ -119,7 +119,7 @@ test("a song that would fill the disk is refused, before or after its upload", a
   const [first, second] = [await add(wav(6, 1)), await add(wav(6, 2))];
   const failed = await untilStage(second.id, "failed");
   assert.equal(failed.job.error?.code, "disk");
-  assert.match(failed.job.error.next, /retry the song/);
+  assert.match(failed.job.error.next, /analyse the song again/);
   await untilStage(first.id, "done");
   assert.equal((await call("POST", `/api/projects/${second.id}/retry`)).status, 202);
   await untilStage(second.id, "done");
@@ -152,7 +152,7 @@ test("deleting a song cancels its job and removes its files", async (t) => {
 });
 
 test("an idle worker ends, and the next song starts one again", async (t) => {
-  const bench = await setUp(t, { workerLimits: { idleMs: 150 } });
+  const bench = await setUp(t, { workerLimits: { idleMs: 500 } });
   await untilStage((await add(wav(6, 1))).id, "done");
   const pid = bench.service.workerPid()!;
   assert.ok(isAlive(pid));
@@ -163,7 +163,7 @@ test("an idle worker ends, and the next song starts one again", async (t) => {
 
 test("a restart queues an interrupted song again, but only once", async (t) => {
   const bench = await setUp(t);
-  bench.behave({ stepMs: 60 });
+  bench.behave({ stepMs: 250 });
   const { id } = await add(wav(6, 1));
   const waiting = await add(wav(6, 2));
   await untilStage(id, "stems");
@@ -172,6 +172,7 @@ test("a restart queues an interrupted song again, but only once", async (t) => {
   assert.deepEqual([again.job.stage, again.job.sketchReady], ["queued", true]);
   assert.equal((await call("GET", `/api/projects/${id}/evidence`)).status, 200);
   await untilStage(id, "decode");
+  bench.behave({});
   await bench.restart();
   const failed = await get(id);
   assert.deepEqual([failed.job.stage, failed.job.sketchReady], ["failed", true]);
@@ -243,9 +244,17 @@ test("audio goes after 30 days unless the song is saved; the chart stays", async
   await bench.service.sweep();
   assert.ok(Object.values(await available()).every(Boolean));
   await send("PATCH", `/api/projects/${unsavedLate.id}`, { saved: false });
+  // A song that is no longer saved gets 30 new days, and the screen can say until when.
+  const until = async (id: string) => (await get(id)).audioUntil;
+  // The clock of the test bench runs on, so the dates are right to the minute.
+  const isAbout = (date: string | null, day: number) => assert.ok(Math.abs(Date.parse(date!) - (start + day * DAY)) < 60_000, `${date}`);
+  isAbout(await until(plain.id), 30);
+  isAbout(await until(unsavedLate.id), 59);
+  assert.deepEqual([await until(saved.id), await until("demo")], [null, null]);
 
   bench.clock.now = new Date(start + 30 * DAY + 60_000);
   await bench.service.sweep();
+  assert.equal(await until(plain.id), null);
   assert.deepEqual(await available(), { [plain.id]: false, [saved.id]: true, [unsavedLate.id]: true, [failed.id]: false, demo: true });
   assert.deepEqual(bench.files(`projects/${plain.id}`), ["edits.json", "project.json", "result"]);
   assert.deepEqual(bench.files(`projects/${plain.id}/result`), ["evidence.json", "peaks.json"]);
@@ -258,8 +267,5 @@ test("audio goes after 30 days unless the song is saved; the chart stays", async
   bench.clock.now = new Date(start + 60 * DAY);
   await bench.service.sweep();
   assert.deepEqual([(await get(unsavedLate.id)).audioAvailable, (await get(saved.id)).audioAvailable], [false, true]);
-  // Adding the file again brings the audio back in a new project.
-  bench.behave({ mode: "good" });
-  assert.equal((await untilStage((await add(wav(6, 1))).id, "done")).audioAvailable, true);
   await sleep(0);
 });

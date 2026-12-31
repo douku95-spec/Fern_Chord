@@ -1,10 +1,11 @@
 import catalog from "../../../contracts/chord-qualities.json" with { type: "json" };
-import type { Chord, DetailLevel, KeyRegion, LaneName } from "../../../contracts/evidence.ts";
+import type { Chord, DetailLevel, KeyRegion, LaneName, PitchedStem } from "../../../contracts/evidence.ts";
 import type { ChartEdits, ChordOverride, JobStage, MeterRegion, Section, ViewSettings } from "../../../contracts/project.ts";
 import { badRequest } from "./errors.ts";
 import type { ProjectRecord } from "./store.ts";
 
 const LANES: readonly LaneName[] = ["combined", "guitar", "piano", "bass", "other", "vocals"];
+const INSTRUMENTS: readonly PitchedStem[] = ["vocals", "bass", "guitar", "piano", "other"];
 const ORIGINS: readonly ChordOverride["origin"][] = ["typed", "alternate", "split", "merge", "drag"];
 const DETAILS: readonly DetailLevel[] = ["simple", "standard", "deep"];
 const STAGES: readonly JobStage[] = ["queued", "decode", "rhythm", "sketch", "stems", "notes", "store", "done", "failed"];
@@ -76,13 +77,19 @@ export function checkEdits(v: unknown): ChartEdits {
       ? null
       : list(v.keys, "keys", (k): KeyRegion => {
           need(isInt(k.tonic, 0, 11) && isOneOf(k.mode, ["major", "minor"] as const), "A key could not be read.");
-          return { ...span(k, "A key"), tonic: k.tonic, mode: k.mode };
+          need(k.spelling === undefined || isOneOf(k.spelling, ["sharp", "flat"] as const), "A key could not be read.");
+          return { ...span(k, "A key"), tonic: k.tonic, mode: k.mode, ...(k.spelling && { spelling: k.spelling }) };
         });
   const sections = list(v.sections, "sections", (s): Section => {
     need(isText(s.id, 100) && isText(s.label, 200), "A section could not be read.");
     return { id: s.id, ...span(s, "A section"), label: s.label };
   });
-  return { schemaVersion: 1, revision: v.revision, includeVocals: v.includeVocals, overrides, meters, beats, keys, sections };
+  const { lanes } = v;
+  need(
+    lanes === undefined || (isObject(lanes) && Object.entries(lanes).every(([name, on]) => isOneOf(name, INSTRUMENTS) && typeof on === "boolean")),
+    "The choice of instruments could not be read.",
+  );
+  return { schemaVersion: 1, revision: v.revision, includeVocals: v.includeVocals, overrides, meters, beats, keys, sections, ...(lanes && { lanes }) };
 }
 
 function viewOf(v: unknown, current: ViewSettings): ViewSettings {
@@ -164,6 +171,7 @@ export function checkRecord(v: unknown, id: string): ProjectRecord {
   whole(typeof meta.saved === "boolean" && typeof meta.audioAvailable === "boolean" && typeof record.deleted === "boolean");
   whole(isObject(meta.job) && isOneOf(meta.job.stage, STAGES) && isObject(meta.view) && isOneOf(meta.view.detail, DETAILS));
   whole(typeof meta.job.sketchReady === "boolean" && typeof meta.job.fullReady === "boolean");
+  whole(meta.warning == null || (typeof meta.warning.what === "string" && typeof meta.warning.next === "string"));
   whole(source === null || (isObject(source) && isOneOf(source.file, ["source.mp3", "source.wav"] as const)));
   whole(record.sha256 === null || typeof record.sha256 === "string");
   whole(Number.isInteger(record.interruptions));

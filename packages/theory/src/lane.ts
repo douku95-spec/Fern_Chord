@@ -2,10 +2,11 @@ import type { Chord, Confidence, KeyRegion } from "./contract.ts";
 import { runningTotals, type Grid } from "./grid.ts";
 import { keyAt } from "./keys.ts";
 import {
-  priorCosts, rankCandidates, sameChord, scoreStates, soundingMask, STATES, toPresence, type Candidate, type Presence, type SketchWindow,
+  chordOfState, priorCosts, rankCandidates, sameChord, scoreStates, soundingMask, STATES, toPresence, type Candidate, type Presence, type SketchWindow,
 } from "./naming.ts";
 import type { TheoryParams } from "./params.ts";
 import { backs, sketchedDuring, type SketchTrack } from "./sketch.ts";
+import type { Timeline } from "./timeline.ts";
 
 /** Everything one lane needs to be cut into chords and named. */
 export interface LaneInput {
@@ -44,6 +45,8 @@ interface Reading {
   isChord: boolean;
   sets: { bass: number | null; costs: Float64Array }[];
   bass: number | null;
+  /** The cheapest chord, whether or not "no chord" is cheaper still. */
+  best: Chord;
 }
 
 /** Looks at any stretch of a lane: which notes are there, what is lowest, and how much the sketch agrees. */
@@ -51,6 +54,8 @@ export class LaneReader {
   readonly lane: LaneInput;
   readonly grid: Grid;
   readonly params: TheoryParams;
+  /** False when the bar lines cannot be trusted. */
+  readonly hasBars: boolean;
   private readonly pitchTotals: Float64Array;
   private readonly bassTotals: Float64Array | null;
   private readonly partTotals: { totals: Float64Array; weight: number }[];
@@ -67,6 +72,7 @@ export class LaneReader {
     this.lane = lane;
     this.grid = grid;
     this.params = params;
+    this.hasBars = grid.downbeat.includes(true);
     this.pitchTotals = runningTotals(lane.pitch, 12, grid.slots, grid.beats);
     this.bassTotals = lane.bass && runningTotals(lane.bass, 12, grid.slots, grid.beats);
     this.partTotals = lane.parts.map((part) => ({ totals: runningTotals(part.pitch, 12, grid.slots, grid.beats), weight: part.weight }));
@@ -206,29 +212,42 @@ export class LaneReader {
     const ranked = [...this.shares.keys()].sort((a, b) => this.shares[b]! - this.shares[a]!);
     if (silent) {
       const costs = new Float64Array(STATES);
-      let chord = Infinity;
+      let best = 0;
       for (let s = 0; s < STATES; s++) {
         const said = sketch ? (sketch.totals[to * STATES + s]! - sketch.totals[from * STATES + s]!) / beats : 0;
         costs[s] = segment.chordInSilence - said + 0.05 * prior[s]!;
-        chord = Math.min(chord, costs[s]!);
+        if (costs[s]! < costs[best]!) best = s;
       }
-      return { silent, clearNotes: 0, isChord: chord < none, sets: [{ bass: null, costs }], bass: certainty > 0 ? ranked[0]! : null };
+      const isChord = costs[best]! < none;
+      return { silent, clearNotes: 0, isChord, sets: [{ bass: null, costs }], bass: certainty > 0 ? ranked[0]! : null, best: chordOfState(best, null) };
     }
     const upper = this.hear(from, to, new Float64Array(12));
     const basses = certainty > 0 ? ranked.filter((pc, i) => i === 0 || (i === 1 && this.shares[pc]! > 0.2)) : [null];
-    let chord = Infinity;
+    let least = Infinity;
+    let best: { state: number; bass: number | null } = { state: 0, bass: null };
     const sets = basses.map((bass) => {
       const costs = new Float64Array(STATES);
       const presence = { upper, bass, bassCertainty: certainty, bassShare: bass === null ? 0 : this.shares[bass]! };
       scoreStates(presence, naming, 1, sketch, costs);
-      for (let s = 0; s < STATES; s++) chord = Math.min(chord, (costs[s]! += prior[s]!));
+      for (let s = 0; s < STATES; s++) {
+        const cost = costs[s]! + prior[s]!;
+        costs[s] = cost;
+        if (cost >= least) continue;
+        least = cost;
+        best = { state: s, bass };
+      }
       return { bass, costs };
     });
     const clearNotes = upper.reduce((n, x) => n + (x > 0.4 ? 1 : 0), 0);
-    return { silent, clearNotes, isChord: chord < none, sets, bass: basses[0]! };
+    return { silent, clearNotes, isChord: least < none, sets, bass: basses[0]!, best: chordOfState(best.state, best.bass) };
   }
 
 }
+
+/** A new chord, the same one over a new bass, or the same one held. */
+const [FRESH, MOVED, HELD] = [0, 1, 2];
+const STEP_BITS = 3;
+const BASS_BITS = 15 << 2;
 
 /**
  * Splits a lane where the total cost of its chords and changes is lowest. The
@@ -241,36 +260,53 @@ function findSegments(reader: LaneReader, priors: Float64Array[]): Segment[] {
   const [first, slots] = reader.soundingRange();
   const { hold, bassMove, maxBeats } = params.segment;
   const width = STATES + 1;
-  const best = new Float64Array((slots + 1) * width).fill(Infinity);
-  const windowStart = new Int32Array((slots + 1) * width);
-  const held = new Uint8Array((slots + 1) * width);
-  const bassOf = new Int8Array((slots + 1) * width);
+  // Costs are only looked up as far back as one window reaches, so their rows are used in turn.
+  const inReach = (from: number, to: number) => from === to - 1 || reader.beats(from, to) <= maxBeats + 1e-9;
+  let rows = 1;
+  for (let from = first, to = first + 1; to <= slots; to++) {
+    while (!inReach(from, to)) from++;
+    rows = Math.max(rows, to - from + 1);
+  }
+  const best = new Float64Array(rows * width).fill(Infinity);
+  // How each state was reached, in one number because this loop runs tens of millions of times: the start of its
+  // window from bit 6 up, its bass (0 for none, then C as 1) in bits 2 to 5, and the step in the lowest two.
+  const traces = new Int32Array((slots + 1) * width);
   const lowest = new Float64Array(slots + 1).fill(Infinity);
   const lowestState = new Int32Array(slots + 1);
   const costs = new Float64Array(width);
   lowest[first] = 0;
   for (let to = first + 1; to <= slots; to++) {
-    const row = to * width;
-    for (let from = to - 1; from >= first && (from === to - 1 || reader.beats(from, to) <= maxBeats + 1e-9); from--) {
+    const row = (to % rows) * width;
+    const traceRow = to * width;
+    best.fill(Infinity, row, row + width);
+    for (let from = to - 1; from >= first && inReach(from, to); from--) {
       const { bass, firm } = reader.weigh(from, to, costs);
-      const before = from * width;
+      const bassBits = (bass + 1) << 2;
+      const isFirst = from === to - 1;
+      const before = (from % rows) * width;
+      const traceBefore = from * width;
       const prior = priors[from]!;
       const start = lowest[from]! + (from === first ? 0 : grid.changeCost[from]!);
-      for (let s = 0; s < width; s++) {
-        const cost = costs[s]!;
-        if (cost === Infinity) continue;
-        const fresh = start + (s < STATES ? prior[s]! : 0);
-        const lastBass = bassOf[before + s]!;
+      const move = bassMove * grid.changeCost[from]!;
+      for (let root = 0; root <= 12; root++) {
+        const s0 = root * TYPES;
+        // Roots nobody plays are ruled out as a whole. The last "root" is the single state "no chord".
+        if (costs[s0] === Infinity) continue;
         // Root and fifth in alternation is a bass pattern; only a new bar turns it into a slash chord.
-        const pattern = bass === (((s / TYPES) | 0) + 7) % 12 && !grid.downbeat[from];
-        const moved = firm && s < STATES && lastBass !== bass && !pattern;
-        const kept = best[before + s]! + (moved ? bassMove * grid.changeCost[from]! : hold);
-        const total = Math.min(fresh, kept) + cost;
-        if (total < best[row + s]!) {
-          best[row + s] = total;
-          windowStart[row + s] = from;
-          held[row + s] = kept < fresh ? (moved ? 1 : 2) : 0;
-          bassOf[row + s] = kept < fresh && !moved ? lastBass : bass;
+        const pattern = bass === (root + 7) % 12 && !grid.downbeat[from];
+        const canMove = firm && root < 12 && !pattern;
+        const end = root < 12 ? s0 + TYPES : width;
+        for (let s = s0; s < end; s++) {
+          const fresh = start + prior[s]!;
+          const lastBass = traces[traceBefore + s]! & BASS_BITS;
+          const moved = canMove && lastBass !== bassBits;
+          const kept = best[before + s]! + (moved ? move : hold);
+          const isKept = kept < fresh;
+          const total = (isKept ? kept : fresh) + costs[s]!;
+          if (isFirst || total < best[row + s]!) {
+            best[row + s] = total;
+            traces[traceRow + s] = (from << 6) | (isKept ? (moved ? bassBits | MOVED : lastBass | HELD) : bassBits | FRESH);
+          }
         }
       }
     }
@@ -288,12 +324,13 @@ function findSegments(reader: LaneReader, priors: Float64Array[]): Segment[] {
   if (slots < grid.slots) segments.unshift({ from: slots, to: grid.slots });
   while (to > first) {
     const at = to * width + state;
-    const from = windowStart[at]!;
-    if (held[at] !== 2 || from === first) {
+    const from = traces[at]! >> 6;
+    const step = traces[at]! & STEP_BITS;
+    if (step !== HELD || from === first) {
       segments.unshift({ from, to: end });
       end = from;
     }
-    if (held[at] === 0) state = lowestState[from]!;
+    if (step === FRESH) state = lowestState[from]!;
     to = from;
   }
   if (first > 0) segments.unshift({ from: 0, to: first });
@@ -310,18 +347,34 @@ function certaintyOf(candidates: Candidate[]): number {
   return candidates.reduce((sum, { chord, score }) => sum + (soundingMask(chord) === mask ? score : 0), 0);
 }
 
-function nameSegment(reader: LaneReader, segment: Segment, prior: Float64Array, sketched: (Chord | null)[]): NamedSegment {
-  const { silent, clearNotes, isChord, sets, bass } = reader.read(segment.from, segment.to, prior);
-  const lone = !silent && clearNotes < 2 && !reader.lane.sketch;
-  if (!isChord || lone) {
-    return { ...segment, candidates: [], chord: null, bassPc: lone && isChord ? bass : null, confidence: silent ? "likely" : "unsure" };
-  }
-  const candidates = rankCandidates(sets, 40, reader.params.naming);
-  const chord = candidates[0]!.chord;
+/** A stretch with its chord, before the other readings are ranked. */
+interface Piece extends Segment {
+  chord: Chord | null;
+  bassPc: number | null;
+  reading: Reading;
+  /** End of the stretch the reading was made of. */
+  readTo: number;
+}
+
+function readPiece(reader: LaneReader, { from, to }: Segment, prior: Float64Array): Piece {
+  const reading = reader.read(from, to, prior);
+  const lone = isLone(reader, reading);
+  const chord = reading.isChord && !lone ? reading.best : null;
+  return { from, to, chord, bassPc: chord || (lone && reading.isChord) ? reading.bass : null, reading, readTo: to };
+}
+
+/** One note alone is a line, not a chord. The chord models may still hear one. */
+const isLone = (reader: LaneReader, { silent, clearNotes }: Reading) => !silent && clearNotes < 2 && !reader.lane.sketch;
+
+function rankPiece(reader: LaneReader, { from, to, chord, bassPc, reading, readTo }: Piece, tracks: readonly Timeline<SketchTrack>[]): NamedSegment {
+  const { silent, sets } = reading;
+  if (!chord) return { from, to, candidates: [], chord, bassPc, confidence: silent ? "likely" : "unsure" };
+  const { times } = reader.grid;
+  const candidates = rankCandidates(sets, 4, reader.params.naming, 40);
   const certainty = certaintyOf(candidates);
   let level = silent ? 0 : certainty >= SOLID ? 2 : certainty >= LIKELY ? 1 : 0;
-  if (sketched.some((label) => !backs(label, chord))) level = Math.min(level, 1);
-  return { ...segment, candidates, chord, bassPc: bass, confidence: (["unsure", "likely", "solid"] as const)[level]! };
+  if (sketchedDuring(tracks, times[from]!, times[readTo]!).some((label) => !backs(label, chord))) level = Math.min(level, 1);
+  return { from, to, candidates, chord, bassPc, confidence: (["unsure", "likely", "solid"] as const)[level]! };
 }
 
 /** One chord holds every note of the other over the same root and bass: an arpeggio still unfolding. */
@@ -333,28 +386,39 @@ function partOfSameChord(a: Chord | null, b: Chord | null): boolean {
 
 function withinOneBar(reader: LaneReader, a: Segment, b: Segment): boolean {
   const { downbeat } = reader.grid;
-  if (!downbeat.includes(true)) return reader.beats(a.from, b.to) <= reader.params.segment.arpeggioBeats;
+  if (!reader.hasBars) return reader.beats(a.from, b.to) <= reader.params.segment.arpeggioBeats;
   for (let s = a.from + 1; s < b.to; s++) if (downbeat[s]) return false;
   return true;
 }
 
-export function nameLane(reader: LaneReader, keys: KeyRegion[] | null, tracks: SketchTrack[][]): NamedSegment[] {
+/** Cuts a lane into chords, one after the other. */
+function* cutLane(reader: LaneReader, keys: readonly KeyRegion[] | null): Generator<Piece> {
   const { grid, params } = reader;
-  const table = (slot: number) => priorCosts(keys && keyAt(keys, grid.times[slot]!), params.naming);
-  const name = (s: Segment) =>
-    nameSegment(reader, s, table(s.from), sketchedDuring(tracks, grid.times[s.from]!, grid.times[s.to]!));
-  const named: NamedSegment[] = [];
-  for (const segment of findSegments(reader, Array.from({ length: grid.slots }, (_, s) => table(s)))) {
-    const next = name(segment);
-    const last = named.at(-1);
+  const priors = Array.from({ length: grid.slots }, (_, slot) => priorCosts(keys && keyAt(keys, grid.times[slot]!), params.naming));
+  const read = (s: Segment) => readPiece(reader, s, priors[s.from]!);
+  let last: Piece | null = null;
+  for (const segment of findSegments(reader, priors)) {
+    const next = read(segment);
     if (last && partOfSameChord(last.chord, next.chord) && withinOneBar(reader, last, next)) {
-      named[named.length - 1] = name({ from: last.from, to: next.to });
+      last = read({ from: last.from, to: next.to });
     } else if (last && sameChord(last.chord, next.chord) && (last.chord || last.bassPc === next.bassPc)) {
-      const joined = name({ from: last.from, to: next.to });
+      const joined = read({ from: last.from, to: next.to });
       // Keep the shared name even if the joined evidence would now lean elsewhere.
-      if (sameChord(joined.chord, last.chord)) named[named.length - 1] = joined;
+      if (sameChord(joined.chord, last.chord)) last = joined;
       else last.to = next.to;
-    } else named.push(next);
+    } else {
+      if (last) yield last;
+      last = next;
+    }
   }
-  return named;
+  if (last) yield last;
+}
+
+/** The chords alone, for a first look at the key. */
+export function outlineLane(reader: LaneReader): Pick<NamedSegment, "from" | "to" | "chord">[] {
+  return Array.from(cutLane(reader, null), ({ from, to, chord }) => ({ from, to, chord }));
+}
+
+export function nameLane(reader: LaneReader, keys: readonly KeyRegion[], tracks: readonly Timeline<SketchTrack>[]): NamedSegment[] {
+  return Array.from(cutLane(reader, keys), (piece) => rankPiece(reader, piece, tracks));
 }

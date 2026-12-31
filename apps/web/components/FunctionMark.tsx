@@ -1,11 +1,13 @@
-import type { HarmonicFunction } from "../lib/chords.ts";
+import type { TermId } from "../lib/glossary.ts";
+import type { HarmonicFunction } from "../lib/harmony.ts";
+import { Term } from "./Term.tsx";
 import s from "./FunctionMark.module.css";
 
-export const FUNCTIONS: Record<HarmonicFunction, { label: string; plain: string; letter: string }> = {
-  tonic: { label: "Tonic", plain: "At rest", letter: "T" },
-  subdominant: { label: "Subdominant", plain: "Moving away", letter: "S" },
-  dominant: { label: "Dominant", plain: "Tension", letter: "D" },
-  other: { label: "Outside the key", plain: "Outside the key", letter: "O" },
+export const FUNCTIONS: Record<HarmonicFunction, { label: string; plain: string; letter: string; term?: TermId }> = {
+  tonic: { label: "Tonic", plain: "At rest", letter: "T", term: "tonic" },
+  subdominant: { label: "Subdominant", plain: "Moving away", letter: "S", term: "subdominant" },
+  dominant: { label: "Dominant", plain: "Tension", letter: "D", term: "dominant" },
+  other: { label: "Outside the key", plain: "Outside the key", letter: "O", term: "outside-key" },
 };
 
 /** Round for rest, a triangle for moving away, a diamond for tension, a hollow ring for the rest. */
@@ -25,6 +27,13 @@ export function FunctionMark({ fn, letter = false }: { fn: HarmonicFunction; let
   );
 }
 
+/** The word for a function, explained on request. */
+export function FunctionWord({ fn, plain }: { fn: HarmonicFunction; plain: boolean }) {
+  const { label, plain: everyday, term } = FUNCTIONS[fn];
+  const word = plain ? everyday : label;
+  return term ? <Term id={term}>{word}</Term> : word;
+}
+
 /** Simple uses everyday words and leaves the letters out. */
 export function FunctionLegend({ plain }: { plain: boolean }) {
   return (
@@ -32,7 +41,7 @@ export function FunctionLegend({ plain }: { plain: boolean }) {
       {(Object.keys(FUNCTIONS) as HarmonicFunction[]).map((fn) => (
         <li key={fn}>
           <FunctionMark fn={fn} letter={!plain} />
-          {plain ? FUNCTIONS[fn].plain : FUNCTIONS[fn].label}
+          <FunctionWord fn={fn} plain={plain} />
         </li>
       ))}
     </ul>

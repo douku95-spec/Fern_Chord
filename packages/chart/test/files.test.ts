@@ -4,8 +4,9 @@ import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   addSection, buildChart, changeMeter, chooseAlternate, createHistory, DEFAULT_VIEW, laneOf, moveSection, record, redo, removeSection, renameSection,
-  retype, saved, setKey, split, toChordPro, toExplore, toPdf, toPlainText, undo, type Chart, type ChartEdits, type ExploreHandoff, type ViewSettings,
+  retype, saved, setKey, split, toChordPro, toExplore, toPdf, toPlainText, undo, type Chart, type ChartEdits, type ExploreHandoff, type PictureRequest, type ViewSettings,
 } from "../src/index.ts";
+import { layPages } from "../src/pdf.ts";
 import { at, devEvidence, edits, must } from "./helpers.ts";
 
 /** The dev pop song with sections, a typed chord, a chosen alternate and a key. */
@@ -70,6 +71,21 @@ describe("text and ChordPro", () => {
     expect(pro.match(/\{start_of_grid/g)).toHaveLength(pro.match(/\{end_of_grid\}/g)!.length);
   });
 
+  it("take the time signature from the first full bar", () => {
+    const evidence = devEvidence("pop");
+    // A tracked bar line two beats in makes a short bar with music in it at the start.
+    evidence.rhythm.beats = evidence.rhythm.beats.map((b, i) => ({ ...b, beatInBar: ((i + 2) % 4) + 1 }));
+    let chart = buildChart(evidence, edits(), DEFAULT_VIEW);
+    expect(chart.bars.map((b) => b.number).slice(0, 3)).toEqual([0, 1, 2]);
+    chart = buildChart(evidence, must(changeMeter(edits(), chart, chart.bars[1]!.start, { beatsPerBar: 7, beatUnit: 8 })), DEFAULT_VIEW);
+    expect(chart.bars[0]).toMatchObject({ number: 0, beatsPerBar: 4 });
+    const text = toPlainText(chart, { title: "Song" });
+    expect(text).toContain("Time: 7/8");
+    expect(text).not.toContain("4/4");
+    expect(text.match(/Time:/g)).toHaveLength(1);
+    expect(toChordPro(chart, { title: "Song" }).match(/\{time: .*\}/g)).toEqual(["{time: 7/8}"]);
+  });
+
   it("write half beats where a chord moves between beats", () => {
     const { chart, e } = edited();
     const bar = chart.bars[20]!;
@@ -116,6 +132,43 @@ describe("PDF", () => {
     expect(pdf.getPageCount()).toBeGreaterThan(1);
     expect(pdf.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
     expect(pdf.getTitle()).toBe("Long");
+  });
+
+  it("asks for a picture only of what its fonts do not have", async () => {
+    const { chart, e } = edited();
+    const named = buildChart(devEvidence("pop"), must(renameSection(e, "s1", "Intro 夜 の 歌")), DEFAULT_VIEW);
+    const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"));
+    const asked: PictureRequest[] = [];
+    const drawText = (request: PictureRequest) => {
+      asked.push(request);
+      return request.text === "👩‍🎤" ? null : { png, width: 30, below: 3 };
+    };
+    expect((await toPdf(chart, { title: "Étude ♭9", drawText })).missingLetters).toEqual([]);
+    expect(asked).toEqual([]);
+    const { bytes, missingLetters } = await toPdf(named, { title: "Blue 👩‍🎤", drawText });
+    expect(asked).toEqual([
+      { text: "👩‍🎤", size: 22, weight: "bold", color: "rgb(23, 38, 31)" },
+      { text: "夜 の 歌", size: 12, weight: "bold", color: "rgb(46, 111, 74)" },
+    ]);
+    expect(missingLetters).toEqual(["👩‍🎤"]);
+    expect(Buffer.from(bytes).toString("latin1").match(/\/Subtype \/Image/g)?.length).toBeGreaterThan(0);
+    const broken = await toPdf(chart, { title: "夜", drawText: () => Promise.reject(new Error("no canvas")) });
+    expect(broken.missingLetters).toEqual(["夜"]);
+  });
+
+  it("does not leave one line of bars alone on the last page", () => {
+    for (let count = 1; count < 60; count++) {
+      for (const section of [100, 2, 4, 7]) {
+        const rows = Array.from({ length: count }, (_, i) => ({ label: section < 100 && i % section === 0 ? "A" : null, endsGroup: (i + 1) % section === 0 || i === count - 1 }));
+        const { gap, starts } = layPages(rows, 650, 736);
+        starts.forEach((start, page) => {
+          const onPage = rows.slice(start, starts[page + 1] ?? count);
+          expect(page === 0 || onPage.length > 1, `${count} rows in sections of ${section}`).toBe(true);
+          const height = onPage.reduce((sum, row, i) => sum + (row.label ? 22 : 0) + gap + 34 + (row.endsGroup && i < onPage.length - 1 ? 6 : 0), 0);
+          expect(height).toBeLessThanOrEqual(page === 0 ? 650 : 736);
+        });
+      }
+    }
   });
 
   it("names the letters it cannot print", async () => {
@@ -172,6 +225,8 @@ describe("the hand-off to Explore", () => {
     }
     const events = laneOf(chart, "combined")!.events;
     expect(sent.chords.map((c) => [c.chord, c.start, c.end])).toEqual(events.map((x) => [x.chord, x.start, x.end]));
+    const silenced = buildChart(devEvidence("pop"), must(retype(edits(), chart, at(chart, 10), "N.C.")), DEFAULT_VIEW);
+    expect(toExplore(silenced, { title: "S" }).chords.find((c) => c.start <= 10 && c.end > 10)).toMatchObject({ chord: null, edited: true });
     const third = sent.chords.find((c) => c.edited && c.offset === 2)!;
     expect(sent.bars[third.bar]!.beats[2]).toBeCloseTo(third.start, 6);
   });

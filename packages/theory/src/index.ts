@@ -4,7 +4,7 @@ export { getQuality, isQualityId, matchIntervals, nearestQuality, QUALITIES } fr
 export type { Quality, QualityMatch } from "./vocabulary.ts";
 
 export { mod12, pitchClassOf, simplify, toUnicodeAccidentals } from "./pitch.ts";
-export { chordTones, isDiatonic, keyName, spellBass, spellRoot, tonicName } from "./spelling.ts";
+export { chordTones, hasTwoNames, isDiatonic, keyName, spellBass, spellNote, spellRoot, tonicName } from "./spelling.ts";
 export type { ChordTone, Key, SpellingContext } from "./spelling.ts";
 
 export { parseChord } from "./parse.ts";

@@ -103,9 +103,9 @@ describe("parseChord", () => {
     ["13", "C13 C7add13 C7(9,13)"],
     ["7b9", "C7b9 C7(b9) C7-9 C7♭9 C7/b9"],
     ["7#9", "C7#9 C7(#9) C7+9"],
-    ["7b9b13", "C7b9b13 C7(b9,b13) C7(b9b13) C7#5b9"],
-    ["7#9b13", "C7#9b13 C7#5#9 C7(#9,b13)"],
-    ["7alt", "C7alt Calt C7(alt) C7b5#9 C7b5b9"],
+    ["7b9b13", "C7b9b13 C7(b9,b13) C7(b9b13)"],
+    ["7#9b13", "C7#9b13 C7(#9,b13)"],
+    ["7alt", "C7alt Calt C7(alt)"],
     ["5", "C5 C(no3) Cno3"],
     ["7", "C7 Cdom7 C7(no5) Cdom"],
   ])("reads %s from %s", (quality, spellings) => {
@@ -154,6 +154,44 @@ describe("parseChord", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.message).toContain(part);
   });
+  it.each([["C^7", "maj7"], ["C^", "maj7"], ["C-^7", "mMaj7"], ["C^9", "maj9"], ["C^7#11", "maj7#11"]])("reads the triangle typed as ^ in %s", (text, quality) => {
+    expect(parseChord(text)).toEqual({ ok: true, chord: { root: 0, quality, bass: 0 }, rootName: "C", bassName: null });
+  });
+  it.each([
+    ["C7add13", "Written as C13, which also has a D."],
+    ["Bb7b9no5", "Written as B♭7♭9, which also has an F."],
+    ["C5add9", "Written as Csus2, the same notes."],
+    ["Cmin7", undefined],
+    ["C6add9", undefined],
+  ])("says when %s is written another way", (text, note) => {
+    const read = parseChord(text);
+    expect(read.ok && read.note).toBe(note);
+  });
+  it.each([
+    ["C7b9#5", "C7b9b13", "with a G as well"],
+    ["C7b5b9", "C7alt", "with a D# and an Ab as well"],
+    ["Cmaj7b5/E", "Cmaj7#11/E", "with a G as well"],
+    ["C9#11", "C7#11", "without the D"],
+    ["C7b9#9", "C7b9", "without the D#"],
+    ["Cmaj9#11", "Cmaj7#11", "without the D"],
+    ["C7sus4b9", "C7sus4", "without the Db"],
+    ["Cm11b5", "Cm7b5", "without the D and F"],
+    ["Cm7#5", "Cm7", "with a G instead of the G#"],
+  ])("changes no note of %s, but offers %s", (text, suggestion, difference) => {
+    expect(parseChord(text)).toEqual({ ok: false, message: `"${text}" is not in the chord list. The closest chord is ${suggestion}, ${difference}.`, suggestion });
+    expect(parseChord(suggestion).ok).toBe(true);
+  });
+  it("never gives a typed chord a note it clashes with", () => {
+    for (const fifth of ["", "b5", "#5"]) for (const seventh of ["", "7", "maj7", "m7"]) for (const ninth of ["", "b9", "#9"]) for (const more of ["", "#11", "b13", "no5"]) {
+      const read = parseChord(`C${seventh}(${fifth}${ninth}${more})`);
+      if (!read.ok || !read.chord || (fifth && more === "no5")) continue;
+      const tones = chordTones(read.chord).map((tone) => tone.interval);
+      if (fifth) expect(tones).not.toContain(7);
+      if (!read.note && more !== "no5") for (const [name, interval] of [["b9", 1], ["#11", 6], ["b13", 8]] as const) {
+        if (tones.includes(interval)) expect([ninth, more, fifth === "b5" ? "#11" : "", fifth === "#5" ? "b13" : ""]).toContain(name);
+      }
+    }
+  });
   it("never throws on noise", () => {
     const pieces = ["C", "b", "#", "7", "/", "maj", "(", ")", "sus", "9", "-", "+", " ", "Δ", "alt", "add", "é", "G"];
     let seed = 7;
@@ -201,6 +239,23 @@ describe("formatChord", () => {
   it("avoids names nobody writes", () => {
     expect(inKey("E7", 3, "major")).toBe("E7");
     expect(inKey("D", 6, "major")).toBe("D");
+  });
+  it.each([
+    [6, "major", "Gb Bm/D Bbm Ebm", "Gb Bm/D Bbm Ebm"],
+    [6, "major", "Gb Bmaj7 B/Eb Db", "Gb Cbmaj7 Cb/Eb Db"],
+    [3, "major", "Eb Gb B Db", "Eb Gb Cb Db"],
+    [3, "major", "Bb7 B7 Bb7 Eb", "Bb7 B7 Bb7 Eb"],
+    [8, "major", "Ab B Db E", "Ab Cb Db E"],
+    [8, "major", "Dbm7 F#7 Bmaj7", "Dbm7 Gb7 Cbmaj7"],
+    [0, "major", "G#m7 Db7 C", "Abm7 Db7 C"],
+    [0, "major", "C#m7 F#7 B", "C#m7 F#7 B"],
+    [9, "minor", "Bbm7 D#7 Abmaj7", "Bbm7 Eb7 Abmaj7"],
+    [10, "major", "Bb Bdim7 Cm7", "Bb Bdim7 Cm7"],
+    [0, "minor", "Cm B Bb G/B", "Cm B Bb G/B"],
+  ] as const)("keeps to one kind of sign in key %i %s: %s", (tonic, mode, typed, written) => {
+    const chords = typed.split(" ").map(chord);
+    const names = chords.map((c, i) => formatChord(c, { key: { tonic, mode }, nextRoot: chords[i + 1]?.root, nextQuality: chords[i + 1]?.quality }));
+    expect(names.join(" ")).toBe(written);
   });
   it("spells the bass by letter from the root", () => {
     expect(show("D/Gb", { key: C_MAJOR })).toBe("D/F#");

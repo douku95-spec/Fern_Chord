@@ -1,0 +1,46 @@
+.shell {
+  /* How much of the window's height the rail takes away from a page: a page that fills the window subtracts it. */
+  --rail-block: 0px;
+
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.content {
+  min-width: 0;
+}
+
+.content:focus {
+  outline: none;
+}
+
+.skip {
+  position: fixed;
+  z-index: 20;
+  top: var(--space-1);
+  left: var(--space-1);
+  padding: 0.625rem var(--space-2);
+  border-radius: var(--radius-panel);
+  background: var(--text);
+  color: var(--bg);
+  font: var(--type-label);
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+@media (max-width: 719px) {
+  .shell {
+    /* The rail's row, its padding and its border: Rail.module.css. */
+    --rail-block: calc(3.75rem + 1px);
+
+    grid-template: var(--rail-block) 1fr / minmax(0, 1fr);
+  }
+
+  .skip {
+    padding-block: 0.8125rem;
+  }
+}

@@ -79,19 +79,27 @@ export function matchIntervals(intervals: Iterable<number>): Quality | null {
   return best;
 }
 
-/** The catalog chord that shares the most with a set of intervals. Third and seventh count most, then alterations. */
+/**
+ * The catalog chord that shares the most with a set of intervals. Third,
+ * seventh and an altered fifth make a chord what it is, so they count most.
+ * Then come alterations: two of them are no reason to suggest four.
+ */
 export function nearestQuality(intervals: Iterable<number>): QualityMatch {
   const wanted = new Set(intervals);
   const exact = matchIntervals(wanted);
   if (exact) return { quality: exact, exact: true };
-  const weight = (i: number) => (i === 3 || i === 4 ? 3 : i === 10 || i === 11 ? 2.5 : i === 7 ? 0.5 : i === 1 || i === 6 || i === 8 ? 1.4 : 1);
+  const isAltered = (i: number) => i === 1 || i === 6 || i === 8 || (i === 3 && wanted.has(4));
+  const weight = (i: number) => {
+    if ((i === 6 || i === 8) && !wanted.has(7)) return 2.2;
+    return isAltered(i) ? 1.4 : i === 3 || i === 4 ? 3 : i === 10 || i === 11 ? 2.5 : i === 7 ? 0.5 : 1;
+  };
   let best = QUALITIES[0]!;
   let bestCost = Infinity;
   for (const quality of QUALITIES) {
     let cost = quality.tier * 0.01;
     for (const i of wanted) if (!quality.intervals.includes(i)) cost += weight(i);
     for (const i of quality.intervals) {
-      if (!wanted.has(i)) cost += quality.omit.includes(i) ? 0.3 : weight(i) * 1.2;
+      if (!wanted.has(i)) cost += quality.omit.includes(i) ? (isAltered(i) ? 0.6 : 0.3) : weight(i) * 1.2;
     }
     if (cost < bestCost) {
       best = quality;

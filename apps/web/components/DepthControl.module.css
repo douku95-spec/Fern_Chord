@@ -6,8 +6,8 @@
 }
 
 .frond {
-  width: 3.5rem;
-  height: 3.9375rem;
+  width: var(--frond-width, 3.5rem);
+  height: calc(var(--frond-width, 3.5rem) * 1.125);
   color: var(--primary);
   margin-bottom: 0.4375rem;
   margin-right: calc(var(--space-1) * -1);
@@ -16,7 +16,7 @@
 .stops {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 5.5rem));
+  grid-template-columns: repeat(3, minmax(0, var(--stop-width, 5.5rem)));
 }
 
 /* The creeping stem: unlit in full, lit as far as the chosen stop. */
@@ -101,6 +101,10 @@
 @media (max-width: 719px) {
   .depth {
     grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .stop {
+    height: 2.75rem;
   }
 
   .shows {

@@ -2,30 +2,52 @@ import type {
   Chord, ChordEvent, ChordReading, DerivedChart, DeriveOptions, Evidence, KeyRegion, LaneName, NoteEvent, PitchedStem,
 } from "./contract.ts";
 import { formatChord, type NotationStyle } from "./format.ts";
+import { spellNote } from "./spelling.ts";
 import { buildGrid, nearestPoint, type Grid } from "./grid.ts";
 import { estimateKeys, keyAt, overlayKeys } from "./keys.ts";
-import { LaneReader, nameLane, type LaneInput, type NamedSegment } from "./lane.ts";
+import { LaneReader, nameLane, outlineLane, type LaneInput, type NamedSegment } from "./lane.ts";
 import { findLeadLines, refineGrid, stemGain, weighNotes } from "./listening.ts";
 import { priorCosts, rankCandidates, sameChord, scoreStates, soundingMask, STATES, type Candidate, type Presence } from "./naming.ts";
 import { DEFAULT_PARAMS, type TheoryParams } from "./params.ts";
 import { readSketch, sketchedDuring, sketchTotals, type SketchTrack } from "./sketch.ts";
+import { Timeline } from "./timeline.ts";
 
 export interface ChartOptions extends DeriveOptions, NotationStyle {
   params?: TheoryParams;
   /** Keys that are known, for all or part of the song. They steer naming and spelling; the rest is estimated. */
   keys?: readonly KeyRegion[];
+  /** Also reads the instruments that were judged absent, each into its own lane. They never count in the combined lane. */
+  absentLanes?: boolean;
 }
 
 const HARMONY_STEMS = ["guitar", "piano", "other"] as const;
 
+type NotesByStem = Partial<Record<PitchedStem, NoteEvent[]>>;
+type HeardDuring = (stems: readonly PitchedStem[], start: number, end: number) => ChordEvent["notesHeard"];
+
 /** MIDI notes that belong to a stretch of time, per stem. Tails and pick-ups of the neighbours are left out. */
-export function notesDuring(
-  notes: Partial<Record<PitchedStem, NoteEvent[]>>, stems: readonly PitchedStem[], start: number, end: number,
+export function notesDuring(notes: NotesByStem, stems: readonly PitchedStem[], start: number, end: number): ChordEvent["notesHeard"] {
+  return collectNotes((stem) => notes[stem] ?? [], stems, start, end);
+}
+
+/** The same for many stretches of one song. */
+function notesFinder(notes: NotesByStem): HeardDuring {
+  const lines = new Map<PitchedStem, Timeline<NoteEvent>>();
+  const lineOf = (stem: PitchedStem) => {
+    let line = lines.get(stem);
+    if (!line) lines.set(stem, (line = new Timeline([...(notes[stem] ?? [])].sort((a, b) => a.start - b.start))));
+    return line;
+  };
+  return (stems, start, end) => collectNotes((stem) => lineOf(stem).around(start, end), stems, start, end);
+}
+
+function collectNotes(
+  near: (stem: PitchedStem) => readonly NoteEvent[], stems: readonly PitchedStem[], start: number, end: number,
 ): ChordEvent["notesHeard"] {
   const heard: ChordEvent["notesHeard"] = {};
   for (const stem of stems) {
     const found = new Set<number>();
-    for (const n of notes[stem] ?? []) {
+    for (const n of near(stem)) {
       const shared = Math.min(end, n.end) - Math.max(start, n.start);
       if (shared >= 0.05 && shared >= 0.4 * Math.min(n.end - n.start, end - start)) found.add(n.midi);
     }
@@ -40,17 +62,18 @@ interface RawEvent extends Omit<ChordEvent, "reading" | "alternates"> {
 
 /** A single note is no chord: the reading stays null, bassPc holds the note and the symbol names it. */
 function noteSymbol(pc: number, key: KeyRegion, style: NotationStyle): string {
-  return formatChord({ root: pc, quality: "maj", bass: pc }, { ...style, key });
+  return formatChord({ root: pc, quality: "maj", bass: pc }, { ...style, rootName: spellNote(pc, key) });
 }
 
 /** Adds the symbols: spelling needs the key and the chord that follows. */
 function writeEvents(raw: RawEvent[], keys: KeyRegion[], style: NotationStyle): ChordEvent[] {
   return raw.map(({ readings, ...event }, i) => {
     const key = keyAt(keys, event.start);
-    const nextRoot = raw[i + 1]?.readings[0]?.chord?.root ?? null;
+    const next = raw[i + 1]?.readings[0]?.chord;
+    const following = { nextRoot: next?.root, nextQuality: next?.quality };
     const written: ChordReading[] = readings.map((r) => ({
       chord: r.chord,
-      symbol: r.chord || event.bassPc === null ? formatChord(r.chord, { ...style, key, nextRoot }) : noteSymbol(event.bassPc, key, style),
+      symbol: r.chord || event.bassPc === null ? formatChord(r.chord, { ...style, key, ...following }) : noteSymbol(event.bassPc, key, style),
       score: Math.round(r.score * 1000) / 1000,
     }));
     return {
@@ -65,9 +88,7 @@ function writeEvents(raw: RawEvent[], keys: KeyRegion[], style: NotationStyle): 
   });
 }
 
-function toRaw(
-  named: NamedSegment[], grid: Grid, notes: Partial<Record<PitchedStem, NoteEvent[]>>, stems: readonly PitchedStem[],
-): RawEvent[] {
+function toRaw(named: NamedSegment[], grid: Grid, heard: HeardDuring, stems: readonly PitchedStem[]): RawEvent[] {
   return named.map((s) => {
     const start = grid.times[s.from]!;
     const end = grid.times[s.to]!;
@@ -77,7 +98,7 @@ function toRaw(
       readings: s.chord ? pickReadings(s) : [{ chord: null, score: 1 }],
       confidence: s.confidence,
       bassPc: s.bassPc,
-      notesHeard: notesDuring(notes, stems, start, end),
+      notesHeard: heard(stems, start, end),
     };
   });
 }
@@ -93,7 +114,7 @@ function pickReadings(s: NamedSegment): Candidate[] {
 }
 
 /** The bass lane shows single notes, never chords. */
-function bassLane(bass: Float64Array, grid: Grid, notes: NoteEvent[], keys: KeyRegion[], silence: number, style: NotationStyle): ChordEvent[] {
+function bassLane(bass: Float64Array, grid: Grid, heard: HeardDuring, keys: KeyRegion[], silence: number, style: NotationStyle): ChordEvent[] {
   const lane: { from: number; to: number; pc: number | null }[] = [];
   for (let s = 0; s < grid.slots; s++) {
     let pc: number | null = null;
@@ -119,7 +140,7 @@ function bassLane(bass: Float64Array, grid: Grid, notes: NoteEvent[], keys: KeyR
       alternates: [],
       confidence: "likely",
       bassPc: pc,
-      notesHeard: notesDuring({ bass: notes }, ["bass"], start, end),
+      notesHeard: heard(["bass"], start, end),
     };
   });
 }
@@ -148,9 +169,10 @@ function sketchChart(evidence: Evidence, grid: Grid, tracks: SketchTrack[][], st
       notesHeard: {},
     });
   }
+  const second = tracks.slice(1).map((track) => new Timeline(track));
   for (const event of raw) {
     const reading = event.readings[0]!;
-    const others = sketchedDuring(tracks.slice(1), event.start, event.end);
+    const others = sketchedDuring(second, event.start, event.end);
     const agree = others.filter((o) => sameChord(o, reading.chord)).length;
     if (reading.score < 0.45 || (others.length > 0 && agree === 0 && reading.score < 0.8)) event.confidence = "unsure";
     else if (others.length > 0 && agree === others.length && reading.score >= 0.6) event.confidence = "solid";
@@ -165,8 +187,17 @@ function sketchChart(evidence: Evidence, grid: Grid, tracks: SketchTrack[][], st
   return { schemaVersion: 1, keys, lanes: { combined: writeEvents(raw, keys, style) } };
 }
 
+const knownEquivalents = new Map<string, readonly Chord[]>();
+
 /** Other names for exactly the same notes over the same bass, such as Am7/C for C6. */
 export function equivalents(chord: Chord): Chord[] {
+  const id = `${chord.root},${chord.quality},${chord.bass}`;
+  let found = knownEquivalents.get(id);
+  if (!found) knownEquivalents.set(id, (found = findEquivalents(chord)));
+  return found.map((c) => ({ ...c }));
+}
+
+function findEquivalents(chord: Chord): Chord[] {
   const mask = soundingMask(chord);
   const weights = Array.from({ length: 12 }, (_, pc) => ((mask >> pc) & 1 ? 1 : 0));
   const presence: Presence = { upper: Float64Array.from(weights), bass: chord.bass, bassCertainty: 1, bassShare: 1 };
@@ -214,6 +245,8 @@ export function deriveChart(evidence: Evidence, options: ChartOptions = {}): Der
   const { silence, bassIntoChord } = params.listening;
   const parts: LaneInput["parts"] = [];
   const leadLines = findLeadLines(notes, stems, params.listening);
+  const readAlone = (stem: LaneName, w: ReturnType<typeof weighNotes>) =>
+    lanes.set(stem, { pitch: w.pitch, parts: [], bass: null, lowest: w.lowest, lowestWeight: w.lowestWeight, sketch: null, sketchSilence: null });
 
   for (const stem of stems) {
     const gain = stemGain(evidence, stem, params.listening);
@@ -221,7 +254,7 @@ export function deriveChart(evidence: Evidence, options: ChartOptions = {}): Der
     const w = weighNotes(notes[stem], grid, 1, params.listening);
     const line = leadLines.has(stem) ? params.listening.leadLine : 1;
     if (line === 1) parts.push({ pitch: w.pitch, weight: gain * params.listening.soloPresence });
-    lanes.set(stem, { pitch: w.pitch, parts: [], bass: null, lowest: w.lowest, lowestWeight: w.lowestWeight, sketch: null, sketchSilence: null });
+    readAlone(stem, w);
     for (let i = 0; i < pitch.length; i++) pitch[i]! += w.pitch[i]! * gain * line;
     for (let s = 0; s < slots; s++) {
       const weight = w.lowestWeight[s]! * gain;
@@ -239,8 +272,9 @@ export function deriveChart(evidence: Evidence, options: ChartOptions = {}): Der
   const said = used.length ? sketchTotals(used, grid, params) : { sketch: null, sketchSilence: null };
   const combined = new LaneReader({ pitch, parts, bass, lowest, lowestWeight, ...said }, grid, params);
 
-  const draft = nameLane(combined, null, used);
-  const keysOf = (named: NamedSegment[]) =>
+  const lines = used.map((track) => new Timeline(track));
+  const heard = notesFinder(notes);
+  const keysOf = (named: readonly Pick<NamedSegment, "from" | "to" | "chord">[]) =>
     overlayKeys(
       estimateKeys(
         named.map((s) => ({ start: grid.times[s.from]!, end: grid.times[s.to]!, beats: combined.beats(s.from, s.to), chord: s.chord })),
@@ -248,18 +282,22 @@ export function deriveChart(evidence: Evidence, options: ChartOptions = {}): Der
       ),
       fixedKeys,
     );
-  const final = nameLane(combined, keysOf(draft), used);
+  const final = nameLane(combined, keysOf(outlineLane(combined)), lines);
   const keys = keysOf(final);
 
   const chart: DerivedChart = {
     schemaVersion: 1,
     keys,
-    lanes: { combined: writeEvents(toRaw(final, grid, notes, [...(bass ? (["bass"] as const) : []), ...stems]), keys, options) },
+    lanes: { combined: writeEvents(toRaw(final, grid, heard, [...(bass ? (["bass"] as const) : []), ...stems]), keys, options) },
   };
+  if (options.absentLanes) {
+    for (const stem of HARMONY_STEMS) if (!lanes.has(stem) && notes[stem]?.length) readAlone(stem, weighNotes(notes[stem], grid, 1, params.listening));
+  }
   for (const [name, lane] of lanes) {
     const named = nameLane(new LaneReader(lane, grid, params), keys, []);
-    chart.lanes[name] = writeEvents(toRaw(named, grid, notes, [name as PitchedStem]), keys, options);
+    chart.lanes[name] = writeEvents(toRaw(named, grid, heard, [name as PitchedStem]), keys, options);
   }
-  if (bass) chart.lanes.bass = bassLane(bass, grid, notes.bass, keys, silence, options);
+  const bassAlone = bass ?? (options.absentLanes && notes.bass?.length ? weighNotes(notes.bass, grid, 1, params.listening).pitch : null);
+  if (bassAlone) chart.lanes.bass = bassLane(bassAlone, grid, heard, keys, silence, options);
   return chart;
 }

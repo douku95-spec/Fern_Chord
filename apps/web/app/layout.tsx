@@ -5,10 +5,11 @@ import "./tokens.css";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { Shell } from "../components/shell/Shell.tsx";
 import { THEME_SCRIPT } from "../lib/theme-script.ts";
 
 export const metadata: Metadata = {
-  title: "Fern Chord",
+  title: { default: "Fern Chord", template: "%s · Fern Chord" },
   description: "Hear the harmony in a recording, one instrument at a time.",
 };
 
@@ -20,7 +21,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <Shell>{children}</Shell>
+      </body>
     </html>
   );
 }

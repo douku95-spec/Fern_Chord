@@ -13,6 +13,7 @@ export interface Song {
   rhythm: Rhythm;
   /** At the original pitch. */
   keys: KeyRegion[];
+  /** Also those of instruments that were judged absent: `isShown` decides what a person sees. */
   lanes: Partial<Record<LaneName, ChordEvent[]>>;
 }
 
@@ -50,6 +51,7 @@ export function deriveSong(evidence: Evidence, edits: ChartEdits): Song {
   const rhythm = buildRhythm(evidence, edits);
   const derived = deriveChart(withRhythm(evidence, rhythm), {
     includeVocals: edits.includeVocals,
+    absentLanes: true,
     ...(edits.keys && { keys: edits.keys }),
   });
   const { lanes } = derived;
@@ -183,6 +185,19 @@ function heardStems(lane: LaneName, song: Song): PitchedStem[] {
   );
 }
 
+export const INSTRUMENTS = ["guitar", "piano", "bass", "other"] as const;
+
+export const isFound = (evidence: Evidence, stem: PitchedStem): boolean => evidence.stems?.[stem].present ?? true;
+
+/** Whether a lane is shown: as judged from the recording, unless a person corrected it. The vocals have their own switch. */
+export function isShown(lane: LaneName, evidence: Evidence, edits: ChartEdits): boolean {
+  if (lane === "combined") return true;
+  return (lane === "vocals" ? undefined : edits.lanes?.[lane]) ?? isFound(evidence, lane);
+}
+
+/** Whether anything sounds in a lane, so that there is something to show. */
+export const hasSound = (song: Song, lane: LaneName): boolean => song.lanes[lane]?.some((e) => kindOf(e) !== "none") ?? false;
+
 export type LaidLanes = Partial<Record<LaneName, LaidEvent[]>>;
 
 const laidSongs = new WeakMap<Song, { overrides: ChartEdits["overrides"]; lanes: LaidLanes }>();
@@ -195,7 +210,7 @@ export function layOverrides(song: Song, overrides: ChartEdits["overrides"]): La
   const lanes: LaidLanes = {};
   for (const lane of LANES) {
     const derived = song.lanes[lane];
-    if (!derived || (lane !== "combined" && derived.every((e) => kindOf(e) === "none"))) continue;
+    if (!derived || (lane !== "combined" && !hasSound(song, lane))) continue;
     lanes[lane] = layLane(lane, derived, overrides.filter((o) => o.lane === lane), song, lattice);
   }
   laidSongs.set(song, { overrides, lanes });

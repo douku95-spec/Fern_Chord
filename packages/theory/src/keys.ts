@@ -88,6 +88,32 @@ function onlyRaised(chords: readonly SoundingInput[], from: number, to: number, 
   return Math.max(0, balance);
 }
 
+/**
+ * Two styles build on chords that leave the scale. In a blues the I and the IV
+ * are dominant sevenths, and in the Dorian mode a minor tonic has a major IV.
+ * Both show when that IV falls back to the I: a chain of dominants only moves
+ * on. Returns what such chords lost for leaving the scale, and in a blues what
+ * the I would have earned as a plain triad.
+ */
+function borrowedByStyle(chords: readonly SoundingInput[], from: number, to: number, key: Key): number {
+  const stretch = chords.slice(from, to).map(({ chord, beats }) => {
+    const has = (i: number) => getQuality(chord.quality).intervals.includes(i);
+    const type = has(4) ? (has(10) ? "dominant" : "major") : has(3) ? (has(6) ? "diminished" : "minor") : "other";
+    return { degree: mod12(chord.root - key.tonic), type, beats: Math.min(beats, MOST_BEATS) };
+  });
+  const [one, four] = key.mode === "major" ? ["dominant", "dominant"] : ["minor", "major"];
+  const isOne = (i: number) => stretch[i]?.degree === 0 && stretch[i].type === one;
+  const isFour = (i: number) => stretch[i]?.degree === 5 && stretch[i].type === four;
+  // In a jazz blues a diminished chord may lead from the IV back to the I.
+  const fallsBack = stretch.some((_, i) => isFour(i) && isOne(stretch[i + 1]?.type === "diminished" ? i + 2 : i + 1));
+  if (!fallsBack) return 0;
+  return stretch.reduce((sum, { beats }, i) => {
+    if (key.mode === "major") return sum + beats * ((isOne(i) ? TONIC : 0) + (isOne(i) || isFour(i) ? FOREIGN_TONE / 2 : 0));
+    // A major IV that goes on to the VII is the V of the relative major.
+    return sum + (isFour(i) && stretch[i + 1]?.degree !== 10 ? beats * FOREIGN_TONE : 0);
+  }, 0);
+}
+
 /** Finds the key of each stretch of a chart. Always returns at least one region. */
 export function estimateKeys(events: readonly KeyInput[], duration: number): KeyRegion[] {
   const chords = events.filter((e): e is SoundingInput => e.chord !== null);
@@ -140,7 +166,7 @@ export function estimateKeys(events: readonly KeyInput[], duration: number): Key
     let best = -Infinity;
     let key = ALL_KEYS[path[first]!]!;
     ALL_KEYS.forEach((candidate, k) => {
-      let score = -ONLY_RAISED * onlyRaised(chords, first, next!, candidate);
+      let score = borrowedByStyle(chords, first, next!, candidate) - ONLY_RAISED * onlyRaised(chords, first, next!, candidate);
       for (let i = first; i < next!; i++) score += gains[i]![k]!;
       if (score > best + 1e-9) [best, key] = [score, candidate];
     });

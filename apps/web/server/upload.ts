@@ -1,15 +1,17 @@
 import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
-import { checkAudio, checkWavStart, HEAD_BYTES, recogniseAudio, type AudioFormat } from "./audio-check.ts";
+import type { ProjectMeta } from "../../../contracts/project.ts";
+import { checkAudio, checkWavStart, cutShortWarning, HEAD_BYTES, recogniseAudio, type AudioFormat } from "./audio-check.ts";
 import { KEEP_FREE_BYTES, MAX_UPLOAD_BYTES } from "./config.ts";
 import { ApiError, diskFull, NEXT_STEP } from "./errors.ts";
 import { joinPath } from "./files.ts";
+import type { AudioSource } from "./store.ts";
 
 export interface Received {
-  file: "source.mp3" | "source.wav";
-  bytes: number;
+  source: AudioSource;
   sha256: string;
   durationSec: number;
+  warning: ProjectMeta["warning"];
 }
 
 const tooLarge = () => new ApiError("too-large", "This file is larger than 350 MB, which is the limit.", NEXT_STEP["too-large"]);
@@ -60,7 +62,8 @@ async function store(reader: ReadableStreamDefaultReader<Uint8Array> | undefined
   } finally {
     await handle.close();
   }
-  return { file: name, bytes, sha256: hash.digest("hex"), durationSec: await checkAudio(file, format) };
+  const measured = await checkAudio(file, format);
+  return { source: { file: name, bytes }, sha256: hash.digest("hex"), durationSec: measured.seconds, warning: cutShortWarning(measured) };
 }
 
 /**

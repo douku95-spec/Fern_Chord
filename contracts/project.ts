@@ -8,7 +8,7 @@
  * so either side can be renewed without losing the other.
  */
 
-import type { Chord, DetailLevel, KeyRegion, LaneName, StemName } from "./evidence.ts";
+import type { Chord, DetailLevel, KeyRegion, LaneName, PitchedStem, StemName } from "./evidence.ts";
 
 // --- Project -----------------------------------------------------------------
 
@@ -25,6 +25,10 @@ export interface ProjectMeta {
   saved: boolean;
   /** False after the audio was removed; the chart still opens. */
   audioAvailable: boolean;
+  /** When the audio and stems of an unsaved song are due to be removed. Null when they are kept or already gone. Worked out by the server, never stored. */
+  audioUntil: string | null;
+  /** Something about the file the person should know although it could be analysed, such as a recording that is cut short. */
+  warning?: { what: string; next: string } | null;
   job: JobState;
   view: ViewSettings;
 }
@@ -45,7 +49,7 @@ export interface JobState {
 
 /** Every message a person sees says what happened and what to do next. */
 export interface UserError {
-  code: "unsupported" | "corrupt" | "too-long" | "too-large" | "worker" | "disk" | "not-found" | "conflict" | "bad-request";
+  code: "unsupported" | "corrupt" | "too-long" | "too-large" | "worker" | "disk" | "not-found" | "conflict" | "bad-request" | "stopped";
   what: string;
   next: string;
 }
@@ -106,6 +110,8 @@ export interface ChartEdits {
   /** Null means the estimated keys. */
   keys: KeyRegion[] | null;
   sections: Section[];
+  /** L8. Corrects which instruments were found: false hides a lane that is wrong, true shows one that was judged absent. */
+  lanes?: Partial<Record<PitchedStem, boolean>>;
 }
 
 // --- Playback files (written by the worker) ----------------------------------
@@ -160,11 +166,20 @@ export type WorkerEvent =
 //
 // GET    /api/projects                        { projects: ProjectMeta[] }, newest first
 // POST   /api/projects                        body = the file's bytes; header X-File-Name = encodeURIComponent(name)
-//                                             201 { project }
+//                                             201 { project }, or 200 { project } when the file brought the
+//                                             audio back to a song that had lost it; its chart and edits stay
 // GET    /api/projects/:id                    { project }
 // PATCH  /api/projects/:id                    { title?, saved?, view? } -> { project }
 // DELETE /api/projects/:id                    204; also cancels a running job
 // POST   /api/projects/:id/retry              202 { project }; after a failed job
+// POST   /api/projects/:id/analyse            202 { project }; analyses a finished or failed song again. The old chart
+//                                             stays until the new one is whole, and the edits stay. 409 while it is
+//                                             being analysed, without audio, and for the demo
+// DELETE /api/projects/:id/analyse            200 { project }; stops the analysis of a song that has something to keep
+//                                             (sketchReady), and keeps its chart, edits and what audio it had. A song
+//                                             with a full chart goes back to "done". One with only a sketch rests as
+//                                             "failed" with the code "stopped", and can be analysed again. 409 when
+//                                             there is nothing to stop, or no sketch yet: then deleting is the way
 // GET    /api/projects/:id/events             text/event-stream; each `data:` is a JobState, the first one at once
 // GET    /api/projects/:id/evidence           Evidence, as far as it has come
 // GET    /api/projects/:id/edits              ChartEdits (revision 0 and empty when never saved)
@@ -172,4 +187,4 @@ export type WorkerEvent =
 //                                             -> { revision }; 409 with code "conflict" when it is stale
 // GET    /api/projects/:id/peaks              Peaks
 // GET    /api/projects/:id/playback           PlaybackManifest
-// GET    /api/projects/:id/playback/:track/:index    audio/flac, cacheable for good
+// GET    /api/projects/:id/playback/:track/:index    audio/flac, cacheable for good when asked for with ?v=<ETag of /playback>, checked each time without it

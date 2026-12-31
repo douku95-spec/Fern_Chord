@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { copyFile, link, mkdir, open, readdir, rename, rm } from "node:fs/promises";
+import { copyFile, link, open, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -39,16 +39,8 @@ export async function writeAtomic(file: string, text: string): Promise<void> {
   }
 }
 
-/** Gives every file a second name (a hard link), which costs no space and outlives the first. Copies where that is not possible. */
-export async function linkTree(from: string, to: string): Promise<void> {
-  await mkdir(to, { recursive: true });
-  for (const entry of await readdir(from, { withFileTypes: true })) {
-    const source = joinPath(from, entry.name);
-    const target = joinPath(to, entry.name);
-    if (entry.isDirectory()) await linkTree(source, target);
-    else if (entry.isFile()) await link(source, target).catch(() => copyFile(source, target));
-  }
-}
+/** Gives a file a second name (a hard link), which costs no space and outlives the first. Copies where that is not possible. */
+export const linkOrCopy = (from: string, to: string) => link(from, to).catch(() => copyFile(from, to));
 
 export const removeTree = (target: string) => rm(target, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
 

@@ -1,21 +1,19 @@
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { StemName } from "../../../contracts/evidence.ts";
 import type { ChartEdits, JobState, PlaybackManifest, ProjectMeta } from "../../../contracts/project.ts";
 import { readConfig, RETENTION_DAYS, type Config } from "./config.ts";
 import { ApiError, noSuchProject, NEXT_STEP } from "./errors.ts";
 import { FileStore } from "./file-store.ts";
 import { joinPath } from "./files.ts";
-import { isActive, JobRunner, newJob } from "./jobs.ts";
-import type { Draft, ProjectRecord, ProjectStore, ResultName, StoredFile } from "./store.ts";
-import { receiveUpload } from "./upload.ts";
+import { isActive, JobRunner, newJob, WHOLE } from "./jobs.ts";
+import { TRACKS, type Draft, type ProjectRecord, type ProjectStore, type ResultName, type StoredChunk, type StoredFile } from "./store.ts";
+import { receiveUpload, type Received } from "./upload.ts";
 import { applyPatch, checkEdits, checkPatch, titleFrom } from "./validate.ts";
 import { WorkerProcess, type WorkerLimits } from "./worker.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const SWEEP_EVERY = DAY / 4;
-const TRACKS: readonly ("mix" | StemName)[] = ["mix", "vocals", "drums", "bass", "guitar", "piano", "other"];
 
 export interface ServiceOptions extends Config {
   now?: () => Date;
@@ -23,6 +21,17 @@ export interface ServiceOptions extends Config {
   workerLimits?: Partial<WorkerLimits>;
   heartbeatMs?: number;
   freeBytes?: () => Promise<number>;
+}
+
+/** When the audio of an unsaved song may go, or null when it stays or has gone. */
+function audioEnd({ meta, source, unsavedSince }: ProjectRecord): number | null {
+  return source && !meta.saved ? Date.parse(unsavedSince) + RETENTION_DAYS * DAY : null;
+}
+
+/** Queued anew. What can be read of the song so far stays readable. */
+function startOver(record: ProjectRecord, now: string): ProjectRecord {
+  const { sketchReady, fullReady } = record.meta.job;
+  return { ...record, interruptions: 0, renewing: fullReady, meta: { ...record.meta, updatedAt: now, job: { ...newJob(), sketchReady, fullReady } } };
 }
 
 export class Service {
@@ -71,13 +80,13 @@ export class Service {
     const { job } = record.meta;
     const interruptions = record.interruptions + (job.stage === "queued" ? 0 : 1);
     let next: JobState = { ...job, stage: "queued", fraction: null };
-    if (job.fullReady) next = { ...job, stage: "done", fraction: 1 };
+    if (job.fullReady && !record.renewing) next = WHOLE;
     else if (interruptions > 1) {
       const what = "The app closed twice while this song was being analysed.";
       next = { ...job, stage: "failed", fraction: null, error: { code: "worker", what, next: NEXT_STEP.worker } };
     }
-    await this.#store.update(record.meta.id, (r) => ({ ...r, interruptions, meta: { ...r.meta, job: next } }));
-    if (isActive(next)) this.#runner.enqueue(record.meta.id, next);
+    const queued = await this.#store.update(record.meta.id, (r) => ({ ...r, interruptions, renewing: r.renewing && isActive(next), meta: { ...r.meta, job: next } }));
+    if (queued && isActive(next)) this.#runner.enqueue(queued);
   }
 
   async #placeDemo(): Promise<void> {
@@ -86,8 +95,7 @@ export class Service {
     try {
       await this.#store.copyResults({ folder: this.#demoDir }, draft);
       const { title, durationSec } = await describeDemo(this.#demoDir);
-      const job: JobState = { stage: "done", fraction: 1, sketchReady: true, fullReady: true, error: null };
-      await this.#store.commit(draft, this.#record("demo", { title, durationSec, kind: "demo", job }));
+      await this.#store.commit(draft, this.#record("demo", { title, durationSec, kind: "demo", job: WHOLE }));
       await this.#store.setFlag("demo-placed");
     } catch (error) {
       this.#log(`The demo song was not added: ${(error as Error).message}`);
@@ -95,7 +103,7 @@ export class Service {
     }
   }
 
-  #record(id: string, meta: Pick<ProjectMeta, "title" | "durationSec" | "kind" | "job">): ProjectRecord {
+  #record(id: string, meta: Pick<ProjectMeta, "title" | "durationSec" | "kind" | "job" | "warning">): ProjectRecord {
     const now = this.#now().toISOString();
     return {
       meta: {
@@ -117,7 +125,8 @@ export class Service {
   }
 
   #show(record: ProjectRecord): ProjectMeta {
-    return { ...record.meta, job: this.#runner.state(record.meta.id) ?? record.meta.job };
+    const until = audioEnd(record);
+    return { ...record.meta, audioUntil: until === null ? null : new Date(until).toISOString(), job: this.#runner.state(record.meta.id) ?? record.meta.job };
   }
 
   async #need(id: string): Promise<ProjectRecord> {
@@ -134,21 +143,51 @@ export class Service {
     return this.#show(await this.#need(id));
   }
 
-  async add(request: Request): Promise<ProjectMeta> {
+  /** `isNew` is false when the file brought the audio back to a song that had lost it. */
+  async add(request: Request): Promise<{ project: ProjectMeta; isNew: boolean }> {
     const draft = await this.#store.draft(randomBytes(10).toString("hex"));
     try {
-      const { file, bytes, sha256, durationSec } = await receiveUpload(request, draft.folder, await this.#freeBytes());
+      const received = await receiveUpload(request, draft.folder, await this.#freeBytes());
+      const { source, sha256, durationSec, warning } = received;
       const reused = await this.#reuse(sha256, draft);
-      const job: JobState = reused ? { stage: "done", fraction: 1, sketchReady: true, fullReady: true, error: null } : newJob();
+      const known = await this.#giveBack(draft, received, reused);
+      if (known) return { project: this.#show(known), isNew: false };
+
       const title = titleFrom(request.headers.get("x-file-name"));
-      const record = { ...this.#record(draft.id, { title, durationSec, kind: "audio", job }), source: { file, bytes }, sha256 };
+      const job = reused ? WHOLE : newJob();
+      const record = { ...this.#record(draft.id, { title, durationSec, kind: "audio", warning, job }), source, sha256 };
       await this.#store.commit(draft, record);
-      if (!reused) this.#runner.enqueue(draft.id, job);
-      return this.#show(record);
-    } catch (error) {
-      await this.#store.discard(draft).catch((e: Error) => this.#log(`Could not clear a refused upload: ${e.message}`));
-      throw error;
+      if (!reused) this.#runner.enqueue(record);
+      return { project: this.#show(record), isNew: true };
+    } finally {
+      // Nothing is left of it when it became a project.
+      await this.#store.discard(draft).catch((e: Error) => this.#log(`Could not clear an upload: ${e.message}`));
     }
+  }
+
+  /** The song that lost this very file after 30 days gets it back, and keeps its title, edits and chart. */
+  async #giveBack(draft: Draft, { source, sha256, durationSec, warning }: Received, reused: boolean): Promise<ProjectRecord | null> {
+    const isSilent = (r: ProjectRecord | null) => r?.sha256 === sha256 && !r.meta.audioAvailable;
+    const silent = (await this.#store.list()).filter(isSilent).sort((a, b) => b.meta.updatedAt.localeCompare(a.meta.updatedAt));
+    for (const { meta } of silent) {
+      await this.#runner.whenStopped(meta.id);
+      const now = this.#now().toISOString();
+      const record = await this.#store.giveAudio(meta.id, draft, reused, (r) => {
+        if (!isSilent(r) || isActive(r.meta.job)) return null;
+        const next = reused ? { ...r, meta: { ...r.meta, updatedAt: now, job: WHOLE } } : startOver(r, now);
+        // An old chart opens without sound until the new results are there. Without a chart, nothing opens before that.
+        const audioAvailable = reused || !r.meta.job.sketchReady;
+        return { ...next, source, unsavedSince: now, meta: { ...next.meta, warning, audioAvailable, durationSec: r.meta.durationSec ?? durationSec } };
+      });
+      if (record) {
+        if (isActive(record.meta.job)) this.#runner.enqueue(record);
+        return record;
+      }
+      // The same file arrived twice at once, and the other one was faster.
+      const current = await this.#store.get(meta.id);
+      if (isSilent(current)) return current;
+    }
+    return null;
   }
 
   /** Take the finished analysis of the same file from another project. */
@@ -184,19 +223,52 @@ export class Service {
     await Promise.race([gone, sleep(500)]);
   }
 
-  async retry(id: string): Promise<ProjectMeta> {
-    const record = await this.#store.update(id, (r) => {
-      const job = this.#runner.state(id) ?? r.meta.job;
+  retry(id: string): Promise<ProjectMeta> {
+    return this.#analyse(id, (job) => {
       if (job.stage !== "failed") {
         throw new ApiError("conflict", "This song does not need a retry.", "Reload the page to see how it is doing.");
+      }
+    });
+  }
+
+  /** Analyse a finished song again, with a worker that may have improved. Its edits stay, and its chart too until the new one is whole. */
+  analyse(id: string): Promise<ProjectMeta> {
+    return this.#analyse(id, (job) => {
+      if (isActive(job)) {
+        throw new ApiError("conflict", "This song is being analysed already.", "Wait until that is done.");
+      }
+    });
+  }
+
+  /**
+   * Stop an analysis and keep the chart, whole: the one from before, or the new
+   * one when it lands at this very moment. Waits until the worker has let go of the files.
+   */
+  async stopAnalysis(id: string): Promise<ProjectMeta> {
+    const { job } = await this.get(id);
+    if (isActive(job)) {
+      if (await this.#runner.giveUp(id)) return this.get(id);
+      if (!job.sketchReady) {
+        throw new ApiError("conflict", "There are no chords of this song yet, so there is nothing to keep.", "Wait for the first chords, or delete the song.");
+      }
+    }
+    throw new ApiError("conflict", "This song is not being analysed.", "Reload the page to see how it is doing.");
+  }
+
+  async #analyse(id: string, check: (job: JobState) => void): Promise<ProjectMeta> {
+    const record = await this.#store.update(id, (r) => {
+      const job = this.#runner.state(id) ?? r.meta.job;
+      check(job);
+      if (r.meta.kind === "demo") {
+        throw new ApiError("conflict", "The demo song came without its recording, so it cannot be analysed again.", "Add a song of your own.");
       }
       if (!r.source) {
         throw new ApiError("conflict", "The audio of this song was removed after 30 days.", "Add the file again to analyse it.");
       }
-      return { ...r, interruptions: 0, meta: { ...r.meta, updatedAt: this.#now().toISOString(), job: { ...newJob(), sketchReady: job.sketchReady } } };
+      return startOver({ ...r, meta: { ...r.meta, job } }, this.#now().toISOString());
     });
     if (!record) throw noSuchProject();
-    this.#runner.enqueue(id, record.meta.job);
+    this.#runner.enqueue(record);
     return this.#show(record);
   }
 
@@ -264,15 +336,15 @@ export class Service {
   }
 
   async result(id: string, name: ResultName): Promise<StoredFile> {
-    const meta = await this.get(id);
-    if (name === "playback") needAudio(meta);
-    const running = this.#runner.results(id);
-    const file = meta.job.sketchReady ? (running ? running[name] : await this.#store.readResult(id, name)) : null;
+    const record = await this.#need(id);
+    const meta = this.#show(record);
+    if (name === "playback") needAudio(record);
+    const file = meta.job.sketchReady ? await this.#store.readResult(id, name) : null;
     if (!file) throw new ApiError("not-found", "This song has not been read that far yet.", "Wait for the first chords, then try again.");
     return file;
   }
 
-  async chunk(id: string, track: string, index: string): Promise<Buffer<ArrayBuffer>> {
+  async chunk(id: string, track: string, index: string): Promise<StoredChunk> {
     const manifest = JSON.parse((await this.result(id, "playback")).body.toString("utf8")) as PlaybackManifest;
     const known = TRACKS.find((t) => t === track && manifest.tracks.includes(t));
     const number = /^\d{1,6}$/.test(index) ? Number(index) : NaN;
@@ -302,13 +374,11 @@ export class Service {
 
   /** Remove the audio of songs nobody saved within 30 days. */
   async sweep(): Promise<void> {
-    const limit = this.#now().getTime() - RETENTION_DAYS * DAY;
-    const isOver = (r: ProjectRecord) =>
-      r.meta.kind === "audio" &&
-      !r.meta.saved &&
-      r.meta.audioAvailable &&
-      !isActive(this.#runner.state(r.meta.id) ?? r.meta.job) &&
-      Date.parse(r.unsavedSince) <= limit;
+    const now = this.#now().getTime();
+    const isOver = (r: ProjectRecord) => {
+      const until = audioEnd(r);
+      return until !== null && until <= now && !isActive(this.#runner.state(r.meta.id) ?? r.meta.job);
+    };
     for (const record of await this.#store.list()) {
       if (!isOver(record)) continue;
       await this.#store
@@ -327,10 +397,12 @@ export class Service {
   }
 }
 
-function needAudio(meta: ProjectMeta): void {
-  if (!meta.audioAvailable) {
-    throw new ApiError("not-found", "The audio of this song was removed after 30 days.", "Add the file again to hear it. The chart is still here.");
+function needAudio({ meta, source }: ProjectRecord): void {
+  if (meta.audioAvailable) return;
+  if (source) {
+    throw new ApiError("not-found", "The audio of this song cannot be played yet.", "Wait until the song has been analysed, or retry it if that failed.");
   }
+  throw new ApiError("not-found", "The audio of this song was removed after 30 days.", "Add the file again to hear it. The chart is still here.");
 }
 
 async function describeDemo(folder: string): Promise<{ title: string; durationSec: number }> {

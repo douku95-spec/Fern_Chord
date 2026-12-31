@@ -40,8 +40,34 @@ test("a song goes from upload to a full chart, with live progress", async (t) =>
   const chunk = await call("GET", `/api/projects/${project.id}/playback/bass/1`);
   assert.equal(await chunk.text(), "fLaC bass 1");
   assert.equal(chunk.headers.get("content-type"), "audio/flac");
-  assert.match(chunk.headers.get("cache-control")!, /immutable/);
   assert.deepEqual((await get(project.id)).job.stage, "done");
+});
+
+test("the browser keeps a chunk for good only while it belongs to the present results", async (t) => {
+  const bench = await setUp(t);
+  const { id } = await add(wav());
+  await untilStage(id, "done");
+  const version = async () => (await call("GET", `/api/projects/${id}/playback`)).headers.get("etag")!;
+  const chunk = async (query: string, headers = {}) => {
+    const response = await call("GET", `/api/projects/${id}/playback/bass/1${query}`, { headers });
+    return { status: response.status, text: await response.text(), etag: response.headers.get("etag")!, forGood: /immutable/.test(response.headers.get("cache-control")!) };
+  };
+  const before = await version();
+  const plain = await chunk("");
+  assert.deepEqual([plain.status, plain.forGood, plain.text], [200, false, "fLaC bass 1"]);
+  assert.equal((await chunk("", { "if-none-match": plain.etag })).status, 304);
+  const kept = `?v=${encodeURIComponent(before)}`;
+  assert.deepEqual(await chunk(kept), { ...plain, forGood: true });
+  for (const wrong of ["?v=", "?v=1", "?w=1"]) assert.equal((await chunk(wrong)).forGood, false);
+
+  bench.behave({ take: 2 });
+  await call("POST", `/api/projects/${id}/analyse`);
+  await untilStage(id, "done");
+  const after = await version();
+  assert.notEqual(after, before);
+  const late = await chunk(kept, { "if-none-match": plain.etag });
+  assert.deepEqual([late.status, late.forGood, late.text], [200, false, "fLaC bass 1 take 2"]);
+  assert.equal((await chunk(`?v=${encodeURIComponent(after)}`)).forGood, true);
 });
 
 test("refused files get a clear message fast and leave nothing behind", async (t) => {
@@ -145,8 +171,9 @@ test("edits carry a revision and a stale save is refused", async (t) => {
     overrides: [override, { ...override, id: "b", start: 2, end: 4, chord: null }, { ...override, id: "c", lane: "bass" }],
     meters: [{ start: 0, beatsPerBar: 7, beatUnit: 8 }],
     beats: [0, 0.5, 1],
-    keys: [{ start: 0, end: 6, tonic: 11, mode: "major" }],
+    keys: [{ start: 0, end: 6, tonic: 6, mode: "major", spelling: "sharp" }],
     sections: [{ id: "s", start: 0, end: 6, label: "Verse" }],
+    lanes: { piano: false, other: true },
   };
   assert.deepEqual(await (await send("PUT", `/api/projects/${id}/edits`, edits)).json(), { revision: 1 });
   await errorOf(await send("PUT", `/api/projects/${id}/edits`, edits), 409, "conflict");
@@ -169,7 +196,11 @@ test("edits carry a revision and a stale save is refused", async (t) => {
     { meters: [{ start: 0, beatsPerBar: 0, beatUnit: 4 }] },
     { beats: [1, 1] },
     { keys: [{ start: 0, end: 1, tonic: 0, mode: "dorian" }] },
+    { keys: [{ start: 0, end: 1, tonic: 6, mode: "major", spelling: "double" }] },
     { sections: "none" },
+    { lanes: { drums: true } },
+    { lanes: { bass: "yes" } },
+    { lanes: null },
   ];
   for (const change of bad) await errorOf(await send("PUT", `/api/projects/${id}/edits`, { ...edits, revision: 2, ...change }), 400, "bad-request");
   await errorOf(await call("PUT", `/api/projects/${id}/edits`, { body: " ".repeat(5_000_001) }), 413, "too-large");

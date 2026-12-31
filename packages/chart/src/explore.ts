@@ -42,7 +42,7 @@ export function toExplore(chart: Chart, from: { title: string; projectId?: strin
     projectId: from.projectId ?? null,
     tempoBpm: chart.tempoBpm,
     transpose: chart.view.transpose,
-    keys: chart.song.keys.map(({ start, end, tonic, mode }) => ({ start, end, tonic, mode })),
+    keys: chart.song.keys.map(({ start, end, tonic, mode, spelling }) => ({ start, end, tonic, mode, ...(spelling && { spelling }) })),
     sections: chart.sections.map(({ id, label, start, end }) => ({
       id, label, start, end,
       firstBar: indexAt(start),

@@ -1,7 +1,8 @@
 import type { Chord } from "./contract.ts";
 import { formatChord } from "./format.ts";
-import { mod12, pitchClassOf } from "./pitch.ts";
-import { matchIntervals, nearestQuality } from "./vocabulary.ts";
+import { mod12, pitchClassOf, toUnicodeAccidentals } from "./pitch.ts";
+import { spellDegree } from "./spelling.ts";
+import { matchIntervals, nearestQuality, type Quality } from "./vocabulary.ts";
 
 export type ParseResult =
   | {
@@ -11,8 +12,15 @@ export type ParseResult =
       /** The root and bass as typed, so C# is not shown back as Db. Null for "N.C.". */
       rootName: string | null;
       bassName: string | null;
+      /** Ready to show when the chord is written another way or has a note more: "Written as Csus2, the same notes." */
+      note?: string;
     }
-  | { ok: false; message: string };
+  | {
+      ok: false;
+      message: string;
+      /** The closest chord, as it can be typed. Absent when the text is no chord at all. */
+      suggestion?: string;
+    };
 
 const NO_CHORD_WORDS = new Set(["n", "nc", "n.c", "n.c.", "no chord", "nochord"]);
 
@@ -22,7 +30,7 @@ function normalize(text: string): string {
     .replace(/[♭]/g, "b")
     .replace(/[♯＃]/g, "#")
     .replace(/[−–—]/g, "-")
-    .replace(/[△▲∆]/g, "Δ")
+    .replace(/[△▲∆^]/g, "Δ")
     .replace(/[º˚]/g, "°")
     .replace(/[Ø∅]/g, "ø");
 }
@@ -53,8 +61,10 @@ type Tones = Map<string, number>;
 
 const NATURAL_INTERVAL: Record<string, number> = { "2": 2, "4": 5, "5": 7, "9": 2, "11": 5, "13": 9 };
 
-/** Reads the part after the root into a set of intervals. Returns the unread text on failure. */
-function readQuality(text: string): { intervals: Set<number> } | { unread: string } {
+const DEGREE_NAMES: Record<string, string> = { "3:3": "b3", "5:6": "b5", "5:8": "#5", "7:9": "bb7", "7:10": "b7" };
+
+/** Reads the part after the root into degrees and their intervals. Returns the unread text on failure. */
+function readQuality(text: string): { tones: Tones } | { unread: string } {
   // Keyed by degree so that b9 can replace 9 while #9 sits beside b9.
   const tones: Tones = new Map([["1", 0], ["3", 4], ["5", 7]]);
   let rest = text;
@@ -172,11 +182,34 @@ function readQuality(text: string): { intervals: Set<number> } | { unread: strin
     previous = name === "skip" ? previous || "skip" : name;
     rest = rest.slice(match[0].length);
   }
-  if (altered) return { intervals: new Set([0, 1, 3, 4, 6, 8, 10]) };
-  return { intervals: new Set(tones.values()) };
+  if (altered) return { tones: new Map([["1", 0], ["b9", 1], ["#9", 3], ["3", 4], ["b5", 6], ["b13", 8], ["b7", 10]]) };
+  return { tones: new Map(Array.from(tones, ([degree, interval]) => [DEGREE_NAMES[`${degree}:${interval}`] ?? degree, interval])) };
 }
 
-/** Read a chord symbol as musicians type it. Never throws; a failure says what went wrong. */
+const withArticle = (name: string) => `${/^[AEF]/.test(name) ? "an" : "a"} ${name}`;
+const inARow = (names: readonly string[]) => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/** The notes that are only in the typed chord, and those that are only in a catalog chord. */
+function compare(tones: Tones, quality: Quality, root: number, rootName: string): { missing: string[]; added: string[]; clashes: boolean } {
+  const typed = [...tones];
+  const spell = (degree: string, interval: number) => spellDegree(rootName, degree, mod12(root + interval));
+  const extra = quality.intervals.flatMap((interval, i) => (typed.some(([, t]) => t === interval) ? [] : [{ interval, degree: quality.degrees[i]! }]));
+  return {
+    missing: typed.filter(([, interval]) => !quality.intervals.includes(interval)).map(([degree, interval]) => spell(degree, interval)),
+    added: extra.map(({ interval, degree }) => withArticle(spell(degree, interval))),
+    // A plain fifth beside an altered one, or an altered note nobody asked for, makes another chord.
+    clashes: extra.some(({ interval, degree }) => (interval === 7 ? tones.has("b5") || tones.has("#5") : /^[b#](?:5|9|11|13)/.test(degree))),
+  };
+}
+
+/** True flats and sharps in a sentence that holds note and chord names. */
+const toSigns = (text: string) => text.replace(/\b[A-G](?:b+|#+)|[b#](?=\d)/g, toUnicodeAccidentals);
+
+/**
+ * Read a chord symbol as musicians type it. Never throws; a failure says what
+ * went wrong. A chord the catalog cannot hold note for note is refused with the
+ * closest one and the difference, rather than changed.
+ */
 export function parseChord(text: string): ParseResult {
   const input = normalize(text);
   if (!input) return { ok: false, message: "Type a chord, for example Cmaj9 or D/F#." };
@@ -208,12 +241,23 @@ export function parseChord(text: string): ParseResult {
         : `The part "${read.unread}" in "${text}" is not a chord type Fern Chord knows.`,
     };
   }
-  const quality = matchIntervals(read.intervals);
-  if (!quality) {
-    const near = nearestQuality(read.intervals).quality.id;
-    const suggestion = formatChord({ root, quality: near, bass: root }, { rootName });
-    return { ok: false, message: `"${text}" is not in the chord list. The closest chord is ${suggestion}.` };
+  const { tones } = read;
+  const slashBass = bassName === null ? "" : `/${bassName}`;
+  const nameWith = ({ id }: Quality) => formatChord({ root, quality: id, bass: root }, { rootName }) + slashBass;
+  const quality = matchIntervals(tones.values());
+  const found = quality && compare(tones, quality, root, rootName);
+  if (!found || found.clashes) {
+    const near = quality ?? nearestQuality(tones.values()).quality;
+    const { missing, added } = compare(tones, near, root, rootName);
+    const suggestion = nameWith(near);
+    const difference = !added.length ? `without the ${inARow(missing)}`
+      : missing.length ? `with ${inARow(added)} instead of the ${inARow(missing)}`
+      : `with ${inARow(added)} as well`;
+    return { ok: false, message: `"${text}" is not in the chord list. The closest chord is ${suggestion}, ${difference}.`, suggestion };
   }
-  const bass = bassName === null ? root : pitchClassOf(bassName)!;
-  return { ok: true, chord: { root, quality: quality.id, bass: mod12(bass) }, rootName, bassName };
+  const chord = { root, quality: quality.id, bass: bassName === null ? root : pitchClassOf(bassName)! };
+  const isSame = quality.degrees.every((degree) => tones.has(degree));
+  if (isSame) return { ok: true, chord, rootName, bassName };
+  const end = found.added.length ? `which also has ${inARow(found.added)}` : "the same notes";
+  return { ok: true, chord, rootName, bassName, note: toSigns(`Written as ${nameWith(quality)}, ${end}.`) };
 }

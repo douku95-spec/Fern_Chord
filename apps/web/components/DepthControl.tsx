@@ -11,7 +11,7 @@ const LEVELS: { id: DetailLevel; label: string; open: number; shows: string }[] 
 ];
 
 /** Three stops along a creeping stem; the frond at its base opens as the detail grows. */
-export function DepthControl({ level, onChange }: { level: DetailLevel; onChange: (level: DetailLevel) => void }) {
+export function DepthControl({ level, onChange, compact = false }: { level: DetailLevel; onChange: (level: DetailLevel) => void; /** Leaves the line of explanation to screen readers. */ compact?: boolean }) {
   const index = LEVELS.findIndex((l) => l.id === level);
   const active = LEVELS[index]!;
   return (
@@ -26,7 +26,7 @@ export function DepthControl({ level, onChange }: { level: DetailLevel; onChange
           </label>
         ))}
       </div>
-      <p id="detail-shows" className={s.shows}>
+      <p id="detail-shows" className={compact ? "vh" : s.shows}>
         {active.shows}
       </p>
     </fieldset>

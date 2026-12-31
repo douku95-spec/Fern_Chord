@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeEvidence } from "../../theory/test/song.ts";
 import {
   barCells, buildChart, changeMeter, chooseAlternate, DEFAULT_VIEW, laneOf, merge, moveBoundary, positionAt, retype, revert,
-  scaleTempo, setDownbeat, setKey, setVocals, split, tapTempo, type ChartEdits, type Evidence, type ViewSettings,
+  scaleTempo, setDownbeat, setKey, setVocals, showLane, split, tapTempo, toChordPro, toExplore, type Chart, type ChartEdits, type Evidence, type ViewSettings,
 } from "../src/index.ts";
 import { at, checkTiling, devEvidence, edits, must, outline, sketchOnly } from "./helpers.ts";
 
@@ -59,6 +59,39 @@ describe("what the screen gets", () => {
     }
   });
 
+  it("shows and hides an instrument without touching the combined lane", () => {
+    const evidence = devEvidence("jazz");
+    const names = (chart: Chart) => chart.lanes.map((l) => l.name).join(" ");
+    const before = buildChart(evidence, edits(), DEFAULT_VIEW);
+    expect(names(before)).toBe("combined piano bass other");
+    expect(before.instruments).toContainEqual({ name: "guitar", found: false, shown: false, heard: true });
+
+    let e = must(retype(edits(), before, at(before, 10, "piano"), "Eb9"));
+    e = must(showLane(e, before, "piano", false));
+    const hidden = buildChart(evidence, e, DEFAULT_VIEW);
+    expect(names(hidden)).toBe("combined bass other");
+    expect(hidden.lanes[0]).toEqual(before.lanes[0]);
+
+    e = must(showLane(e, hidden, "guitar", true));
+    const more = buildChart(evidence, e, DEFAULT_VIEW);
+    expect(names(more)).toBe("combined guitar bass other");
+    expect(more.lanes[0]).toEqual(before.lanes[0]);
+    checkTiling(more);
+
+    e = must(showLane(must(showLane(e, more, "piano", null)), more, "guitar", null));
+    expect(e).not.toHaveProperty("lanes");
+    const back = buildChart(evidence, e, DEFAULT_VIEW);
+    expect(names(back)).toBe("combined piano bass other");
+    expect(at(back, 10, "piano")).toMatchObject({ edited: "typed", label: { plain: "Eb9" } });
+  });
+
+  it("does not show a lane in which nothing was heard", () => {
+    const chart = buildChart(devEvidence("pop"), edits(), DEFAULT_VIEW);
+    expect(showLane(edits(), chart, "other", true)).toEqual({ ok: false, message: "No notes were heard from the other instruments, so there is no lane to show." });
+    expect(showLane(edits(), chart, "vocals", true).ok).toBe(false);
+    expect(must(showLane(edits(), chart, "guitar", true))).toEqual(edits());
+  });
+
   it("brings vocals in and out without losing edits", () => {
     const evidence = devEvidence("pop");
     let e = edits();
@@ -101,6 +134,32 @@ describe("transposing and the capo", () => {
     expect(inKey(0, "major", ["C", "F"], { transpose: 6 }).key).toBe("F# major");
     expect(inKey(0, "major", ["C", "F"], { transpose: -6 }).key).toBe("Gb major");
     expect(inKey(2, "minor", ["Dm", "A7"], { transpose: 6 })).toMatchObject({ key: "G# minor", chords: ["G#m", "D#7"] });
+  });
+
+  it("writes a key with two names the way a person chose", () => {
+    const song = makeEvidence({ parts: { piano: { chords: [["F#", 4], ["B", 4], ["C#7", 4], ["F#", 4]] } }, bass: [[42, 4], [47, 4], [37, 4], [42, 4]] });
+    const show = (e: ChartEdits, v: Partial<ViewSettings> = {}) => {
+      const chart = buildChart(song, e, view(v));
+      return `${chart.keys[0]!.plain} ${chart.keys[0]!.spelling ?? "-"}: ${chart.lanes[0]!.events.map((x) => x.label.plain).join(" ")}`;
+    };
+    const set = (tonic: number, mode: "major" | "minor", spelling: "sharp" | "flat" | undefined, v: Partial<ViewSettings> = {}) =>
+      must(setKey(edits(), buildChart(song, edits(), view(v)), { start: 0, end: 60 }, { tonic, mode, ...(spelling && { spelling }) }));
+    const sharp = set(6, "major", "sharp");
+    expect(show(sharp)).toBe("F# major sharp: F# B C#7 F#");
+    expect(show(set(6, "major", "flat"))).toBe("Gb major flat: Gb Cb Db7 Gb");
+    expect(show(set(6, "major", undefined))).toBe(show(set(6, "major", "flat")));
+    expect(show(sharp, { transpose: 1 })).toBe("G major -: G C D7 G");
+    expect(show(sharp, { transpose: 12 })).toBe("F# major sharp: F# B C#7 F#");
+    expect(show(set(3, "minor", "sharp"))).toMatch(/^D# minor sharp: F# /);
+    expect(show(set(3, "minor", "flat"))).toMatch(/^Eb minor flat: Gb /);
+    expect(set(7, "major", "sharp").keys![0]).not.toHaveProperty("spelling");
+    // Chosen as shown: a step up, G flat is what sounds as F.
+    const up = set(6, "major", "sharp", { transpose: 1 });
+    expect(up.keys![0]).toMatchObject({ tonic: 5, spelling: "sharp" });
+    expect(show(up, { transpose: 1 })).toMatch(/^F# major sharp/);
+    const chart = buildChart(song, sharp, DEFAULT_VIEW);
+    expect(toChordPro(chart, { title: "S" })).toContain("{key: F#}");
+    expect(toExplore(chart, { title: "S" }).keys[0]).toMatchObject({ tonic: 6, spelling: "sharp" });
   });
 
   it("gives guitar shapes for a capo on top of a transposition", () => {
@@ -168,6 +227,15 @@ describe("typing chords", () => {
     expect(must(retype(e, simple, at(simple, 0), "Dm"))).toBe(e);
   });
 
+  it("passes on how a chord was written, and what to type instead", () => {
+    const chart = buildChart(LOOP, edits(), DEFAULT_VIEW);
+    expect(retype(edits(), chart, at(chart, 0), "F7add13")).toMatchObject({ ok: true, note: "Written as F13, which also has a G." });
+    expect(retype(edits(), chart, at(chart, 0), "F^7")).not.toHaveProperty("note");
+    expect(retype(edits(), chart, at(chart, 0), "F7b9#5")).toEqual({
+      ok: false, suggestion: "F7b9b13", message: '"F7b9#5" is not in the chord list. The closest chord is F7b9b13, with a C as well.',
+    });
+  });
+
   it("takes N.C. and single bass notes", () => {
     let e = edits();
     let chart = buildChart(LOOP, e, DEFAULT_VIEW);
@@ -218,6 +286,27 @@ describe("cutting and joining", () => {
     expect(drag(9)).toBe("Dm9@0 G13@3.5 Cmaj9@4 Am7@6");
     expect(moveBoundary(edits(), chart, at(chart, 0), "start", 1)).toMatchObject({ ok: false });
     expect(must(moveBoundary(edits(), chart, at(chart, 2), "start", 2.1)).overrides).toEqual([]);
+  });
+
+  it("never moves a boundary against the drag", () => {
+    const evidence = devEvidence("jazz");
+    const plain = buildChart(evidence, edits(), DEFAULT_VIEW);
+    const beat = plain.bars[3]!.beats;
+    // A chord that starts between two beats, right after a short one.
+    const [a, half, b] = [beat[0]!, (beat[0]! + beat[1]!) / 2, beat[3]!];
+    const chord = { root: 0, quality: "7", bass: 0 };
+    const e = edits({ overrides: [
+      { id: "c1", lane: "combined", start: a, end: half, chord, origin: "typed" },
+      { id: "c2", lane: "combined", start: half, end: b, chord: { ...chord, root: 5, bass: 5 }, origin: "typed" },
+    ] });
+    const chart = buildChart(evidence, e, DEFAULT_VIEW);
+    const event = at(chart, half + 0.05);
+    expect(event.start).toBeCloseTo(half, 3);
+    for (const by of [-2, -0.3, -0.16, -0.05, 0.05, 0.16, 0.3, 2]) {
+      const moved = buildChart(evidence, must(moveBoundary(e, chart, event, "start", half + by)), DEFAULT_VIEW);
+      const now = moved.lanes[0]!.events.find((x) => x.chord?.root === 5 && x.edited && x.end > half)!.start;
+      expect((now - half) * by, `dragged by ${by}`).toBeGreaterThanOrEqual(-1e-6);
+    }
   });
 
   it("moves the edge of a bass note and of a lone note without losing the note", () => {
@@ -299,6 +388,90 @@ describe("rhythm", () => {
     for (const result of [count(4, 4), count(8, 8), count(12, 8), count(2, 2), scaleTempo(edits(), chart, 2), scaleTempo(edits(), chart, 0.5)]) {
       expect(namesBySecond(evidence, must(result))).toEqual(names);
     }
+  });
+
+  describe("a meter for a number of bars", () => {
+    const evidence = devEvidence("pop");
+    const before = buildChart(evidence, edits(), DEFAULT_VIEW);
+    const change = (chart: Chart, e: ChartEdits, bar: number, [beatsPerBar, beatUnit]: [number, 2 | 4 | 8], options: Parameters<typeof changeMeter>[4]) => {
+      const result = changeMeter(e, chart, chart.bars[bar - 1]!.start, { beatsPerBar, beatUnit }, options);
+      if (!result.ok) throw new Error(result.message);
+      return { ...result, chart: buildChart(evidence, result.edits, DEFAULT_VIEW) };
+    };
+    const meters = (chart: Chart, from: number, to: number) => chart.bars.slice(from - 1, to).map((b) => `${b.beats.length}/${b.beatUnit}`).join(" ");
+
+    it("makes exactly that many, and the old meter goes on after them", () => {
+      const seven = change(before, edits(), 5, [7, 8], { bars: 4 });
+      expect(meters(seven.chart, 4, 10)).toBe("4/4 7/8 7/8 7/8 7/8 4/4 4/4");
+      expect(seven.change).toMatchObject({ bars: 4, later: "moved", shortBar: null, note: "Bars 5 to 8 are now 7/8. The bar lines after that moved along." });
+      const two = change(before, edits(), 6, [2, 4], { bars: 1 });
+      expect(meters(two.chart, 5, 8)).toBe("4/4 2/4 4/4 4/4");
+      expect(two.change.note).toBe("Bar 6 is now 2/4. The bar lines after that moved along.");
+    });
+
+    it("can leave the later bar lines where they are, with a short bar in the gap", () => {
+      const { chart, change: done } = change(before, edits(), 5, [7, 8], { bars: 4, later: "keep" });
+      expect(meters(chart, 4, 11)).toBe("4/4 7/8 7/8 7/8 7/8 2/4 4/4 4/4");
+      expect(chart.bars.slice(9).map((b) => b.start)).toEqual(before.bars.slice(8).map((b) => b.start));
+      expect(done).toMatchObject({ bars: 4, later: "same", shortBar: { beats: 2 } });
+      expect(done.note).toBe("Bars 5 to 8 are now 7/8. A short bar of 2 beats follows, so the bar lines after it stay where they were.");
+    });
+
+    it("leaves a meter marked further on in place and says what that costs", () => {
+      const waltz = change(before, edits(), 12, [3, 4], {});
+      const { chart, change: done } = change(waltz.chart, waltz.edits, 5, [7, 8], { bars: 4 });
+      expect(chart.meters.at(-1)).toMatchObject({ start: waltz.chart.bars[11]!.start, beatsPerBar: 3 });
+      expect(done.shortBar).not.toBeNull();
+      expect(done.note).toMatch(/^Bars 5 to 8 are now 7\/8\. The bar lines after that moved along, up to the time signature at bar \d+\. That one stays, so the bar before it has only /);
+    });
+
+    it("never makes part of a bar when it is given a time", () => {
+      const until = before.bars[8]!.start;
+      expect(change(before, edits(), 5, [7, 8], { until }).change).toMatchObject({ bars: 5, shortBar: null });
+      const kept = change(before, edits(), 5, [7, 8], { until, later: "keep" });
+      expect(kept.change).toMatchObject({ bars: 4, later: "same" });
+      expect(changeMeter(edits(), before, before.bars[4]!.start, { beatsPerBar: 12, beatUnit: 4 }, { until, later: "keep" }).ok).toBe(true);
+      expect(changeMeter(edits(), before, before.bars[4]!.start, { beatsPerBar: 32, beatUnit: 4 }, { until, later: "keep" })).toMatchObject({ ok: false });
+      expect(changeMeter(edits(), before, 10.2, { beatsPerBar: 7, beatUnit: 8 }, { bars: 1.5 })).toEqual({ ok: false, message: "Use a whole number of bars, 1 or more." });
+    });
+
+    it("holds its count and its promise through many changes", () => {
+      let seed = 11;
+      const pick = <T,>(list: readonly T[]): T => list[(seed = (seed * 16807) % 2147483647) % list.length]!;
+      for (const name of ["jazz", "math", "pop"] as const) {
+        const song = devEvidence(name);
+        let e = edits();
+        for (let step = 0; step < 8; step++) {
+          const chart = buildChart(song, e, DEFAULT_VIEW);
+          const start = pick(chart.bars.slice(0, -12)).start;
+          const [beatsPerBar, beatUnit] = pick([[2, 4], [3, 4], [5, 4], [6, 8], [7, 8], [4, 4]] as const);
+          const count = pick([1, 2, 3, 4]);
+          const result = changeMeter(e, chart, start, { beatsPerBar, beatUnit }, { bars: count, later: pick(["keep", "recount"]) });
+          if (!result.ok) throw new Error(result.message);
+          e = result.edits;
+          const inside = buildChart(song, e, DEFAULT_VIEW).bars.filter((b) => b.start > start - 0.05 && b.start < result.change.end - 0.05);
+          expect(inside.map((b) => b.beats.length), `${name} ${step}`).toEqual(new Array(count).fill(beatsPerBar));
+          expect(result.change.bars).toBe(count);
+        }
+      }
+    }, 60_000);
+  });
+
+  it("finds every bar line of a song in four meters by counting bars", () => {
+    const evidence = devEvidence("math");
+    let e = edits();
+    let start = 0.5;
+    const ends: number[] = [];
+    for (const [count, beatsPerBar, beatUnit] of [[16, 7, 8], [8, 5, 4], [8, 4, 4], [8, 7, 8]] as const) {
+      const result = changeMeter(e, buildChart(evidence, e, DEFAULT_VIEW), start, { beatsPerBar, beatUnit }, { bars: count });
+      if (!result.ok) throw new Error(result.message);
+      e = result.edits;
+      start = result.change.end + 0.05;
+      ends.push(result.change.end);
+    }
+    // The song starts at 0.42 s and has 56, 40, 32 and 28 quarter notes in the four parts.
+    const quarter = 60 / buildChart(evidence, e, DEFAULT_VIEW).tempoBpm;
+    [56, 96, 128, 156].forEach((quarters, i) => expect(Math.abs(ends[i]! - 0.42 - quarters * quarter)).toBeLessThan(quarter / 2));
   });
 
   it("keeps the ninths of a 7/8 riff once its meter is marked", () => {
@@ -389,6 +562,19 @@ describe("rhythm", () => {
     expect(beatsNear(evidence, e, (i) => i * 0.5, 48)).toBe(1);
   });
 
+  it("takes every rhythm edit on a scrap of sound with one beat or none", () => {
+    for (const beats of [[], [{ time: 0.1, beatInBar: 1 }]]) for (const durationSec of [0.3, 2]) {
+      const song = devEvidence("pop");
+      const scrap: Evidence = { ...song, source: { ...song.source, durationSec }, rhythm: { beats, tempoBpm: 100, beatsPerBar: 4 }, notes: { vocals: [], bass: [], guitar: [], piano: [], other: [] }, sketches: [] };
+      let e = edits();
+      for (const options of [{}, { bars: 1 }, { bars: 3, later: "keep" }, { until: 0.2 }] as const) {
+        const result = changeMeter(e, buildChart(scrap, e, DEFAULT_VIEW), 0.1, { beatsPerBar: 7, beatUnit: 8 }, options);
+        if (result.ok) e = result.edits;
+        checkTiling(buildChart(scrap, e, DEFAULT_VIEW));
+      }
+    }
+  });
+
   it("turns down taps it cannot use", () => {
     const chart = buildChart(LOOP, edits(), DEFAULT_VIEW);
     for (const bad of [[1, 1.5, 2], [1, 1.2, 2.9, 3.0, 4.4, 5.9, 6.1]]) expect(tapTempo(edits(), chart, bad)).toMatchObject({ ok: false });
@@ -401,6 +587,18 @@ describe("rhythm", () => {
     const after = buildChart(devEvidence("pop"), e, view({ transpose: 1 }));
     expect(after.keys.map((k) => `${k.plain}${k.edited ? "*" : ""}`)).toEqual(["Ab major", "Gb major*", "Ab major", "Bb major"]);
     expect(after.bars[4]!.keyChange?.text).toBe("G♭ major");
+  });
+
+  it("lets a key from bar 1 hold for the pickup, and one from bar 2 not", () => {
+    const math = devEvidence("math");
+    const chart = buildChart(math, edits(), DEFAULT_VIEW);
+    expect(chart.bars.slice(0, 3).map((bar) => bar.number)).toEqual([0, 1, 2]);
+    const from = (bar: number) => {
+      const e = must(setKey(edits(), chart, { start: chart.bars[bar]!.start, end: chart.durationSec }, { tonic: 6, mode: "major", spelling: "sharp" }));
+      return buildChart(math, e, DEFAULT_VIEW).keys.map((k) => k.plain);
+    };
+    expect(from(1)).toEqual(["F# major"]);
+    expect(from(2)).toEqual(["D major", "F# major"]);
   });
 });
 

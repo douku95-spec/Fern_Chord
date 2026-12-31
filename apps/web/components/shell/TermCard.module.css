@@ -1,0 +1,34 @@
+.says {
+  font: var(--type-body);
+}
+
+.example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) 0.75rem;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half);
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0.125rem 0.5rem;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-leaf-sm);
+  background: var(--surface);
+  font: var(--type-label);
+  color: var(--text-muted);
+}
+
+.steps li[data-now] {
+  border-bottom-color: var(--live);
+  color: var(--text);
+}

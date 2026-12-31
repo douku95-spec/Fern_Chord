@@ -1,19 +1,38 @@
 "use client";
 
+import Link from "next/link";
 import s from "./LensSwitch.module.css";
 
-const LENSES = ["Listen", "Explore", "Scales"];
+interface Props {
+  id: string;
+  lens: "listen" | "explore";
+  /** Runs instead of the plain link, to save the last change first. */
+  onExplore?: () => void;
+}
 
-/** One chart, three lenses. Only Listen exists in this mock-up. */
-export function LensSwitch({ onUnbuilt }: { onUnbuilt: (lens: string) => void }) {
+/** One chart, three lenses. */
+export function LensSwitch({ id, lens, onExplore }: Props) {
+  const song = `/song/${encodeURIComponent(id)}`;
   return (
     <nav aria-label="Lens" className={s.lenses}>
-      {LENSES.map((lens, i) => (
-        <button key={lens} type="button" className={s.lens} aria-current={i === 0 ? "page" : undefined} aria-disabled={i > 0 || undefined} onClick={i > 0 ? () => onUnbuilt(lens) : undefined}>
-          {lens}
-          {i > 0 && <small>Not built yet</small>}
-        </button>
-      ))}
+      <Link className={s.lens} href={song} aria-current={lens === "listen" ? "page" : undefined}>
+        Listen
+      </Link>
+      <Link
+        className={s.lens}
+        href={`${song}/explore`}
+        aria-current={lens === "explore" ? "page" : undefined}
+        onClick={(e) => {
+          if (!onExplore || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+          onExplore();
+        }}
+      >
+        Explore
+      </Link>
+      <span className={s.lens} data-unbuilt>
+        Scales <small>Not built yet</small>
+      </span>
     </nav>
   );
 }

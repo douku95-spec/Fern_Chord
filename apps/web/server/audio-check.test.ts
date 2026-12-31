@@ -3,19 +3,20 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { checkAudio, checkWavStart, HEAD_BYTES, recogniseAudio } from "./audio-check.ts";
+import { checkAudio, checkWavStart, cutShortWarning, HEAD_BYTES, recogniseAudio } from "./audio-check.ts";
 import { userErrorOf } from "./errors.ts";
 import { mp3, wav, wavHeader } from "./testing/kit.ts";
 
 const dir = mkdtempSync(path.join(tmpdir(), "fern-audio-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
-async function length(bytes: Buffer): Promise<number> {
+async function measure(bytes: Buffer) {
   const format = recogniseAudio(bytes.subarray(0, HEAD_BYTES));
   const file = path.join(dir, `a.${format}`);
   writeFileSync(file, bytes);
   return checkAudio(file, format);
 }
+const length = async (bytes: Buffer) => (await measure(bytes)).seconds;
 
 const refused = (bytes: Buffer, code: string, words: RegExp) =>
   assert.rejects(
@@ -70,6 +71,34 @@ test("refuses damaged, cut and overlong files", async () => {
   await refused(stated, "corrupt", /cut short: it holds 5 of 26 seconds/);
 });
 
+/** `mp3` with a first frame that states how many there are. */
+function withCount(bytes: Buffer, frames: number): Buffer {
+  bytes.write("Info", 36, "latin1");
+  bytes.writeUInt32BE(1, 40);
+  bytes.writeUInt32BE(frames, 44);
+  return bytes;
+}
+
+test("warns about a recording that is clearly cut short, and about no other", async () => {
+  const warning = async (bytes: Buffer) => cutShortWarning(await measure(bytes))?.what ?? null;
+  const frames = Math.ceil((90 * 44100) / 1152);
+  assert.equal(await warning(withCount(mp3(63), frames)), "This recording seems to be cut short: 1:03 of 1:30 is there.");
+  assert.equal(await warning(Buffer.concat([wavHeader(16_000 * 60), Buffer.alloc(16_000 * 42)])), "This recording seems to be cut short: 0:42 of 1:00 is there.");
+
+  // Encoders count the frame with the number in it, or do not, and some are a few off.
+  for (const off of [-3, 0, 1, 3]) assert.equal(await warning(withCount(mp3(90), frames + off)), null);
+  assert.equal(await warning(mp3(90)), null);
+  assert.equal(await warning(Buffer.concat([wavHeader(16_000 * 60), Buffer.alloc(16_000 * 60 - 500)])), null);
+  // More than stated, such as a list of tags behind the sound.
+  assert.equal(await warning(Buffer.concat([wav(60), Buffer.alloc(5000)])), null);
+  // What recorders and streams write when they do not know the length.
+  for (const size of [0, 0xffffffff, 0xffffffff - 44, 0xffff0000, 0x7fffffff, 0x7fffffff - 36, 0x7ffff000, 0x7fff0000, 0x80000000]) {
+    const header = wavHeader(0);
+    header.writeUInt32LE(size, 40);
+    assert.equal(await warning(Buffer.concat([header, Buffer.alloc(16_000 * 20)])), null, size.toString(16));
+  }
+});
+
 test("judges a WAV by its start when that says enough", async () => {
   await checkWavStart(wav(3).subarray(0, 100), wav(3).length);
   await assert.rejects(checkWavStart(Buffer.concat([wavHeader(160_000), Buffer.alloc(100)]), 16_000), /cut short: it holds 1 of 10/);
@@ -80,9 +109,11 @@ test("judges a WAV by its start when that says enough", async () => {
 });
 
 test("does not get stuck on a hostile file", async () => {
-  const start = performance.now();
+  // Processor time, because other programs may keep the computer busy.
+  const start = process.cpuUsage();
   await refused(Buffer.concat([id3(100), Buffer.alloc(30_000_000, 0xff)]), "corrupt", /damaged/);
   const endless = Buffer.concat([Buffer.from("RIFF\0\0\0\0WAVE"), Buffer.alloc(30_000_000)]);
   await refused(endless, "corrupt", /damaged/);
-  assert.ok(performance.now() - start < 1500);
+  const { user, system } = process.cpuUsage(start);
+  assert.ok((user + system) / 1000 < 1500, `${(user + system) / 1000} ms`);
 });

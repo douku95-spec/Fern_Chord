@@ -1,0 +1,137 @@
+/* Buttons and fields that the shell's screens share. */
+
+.primary,
+.secondary,
+.quiet,
+.danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--target);
+  padding: 0.5rem var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  font: var(--type-label);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--motion-quick), border-color var(--motion-quick);
+}
+
+.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.primary:hover {
+  background: color-mix(in srgb, var(--primary) 88%, var(--text));
+}
+
+.danger {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.danger:hover {
+  background: color-mix(in srgb, var(--text) 88%, var(--bg));
+}
+
+.secondary {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.quiet {
+  padding-inline: var(--space-1);
+  color: var(--text-muted);
+}
+
+.secondary:hover,
+.quiet:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+:is(.primary, .secondary, .quiet, .danger) svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+:is(.primary, .secondary, .quiet, .danger):disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--target);
+  height: var(--target);
+  border-radius: var(--radius-panel);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.icon:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.field,
+.select {
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0.375rem 0.75rem;
+  border: var(--border-control);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+.field::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23808f85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E") no-repeat right 0.75rem center;
+  cursor: pointer;
+}
+
+.select option {
+  background: var(--raised);
+  color: var(--text);
+}
+
+/* On phones everything a finger has to hit is at least 44 pixels high. */
+@media (max-width: 719px) {
+  .primary,
+  .secondary,
+  .quiet,
+  .danger,
+  .field,
+  .select {
+    min-height: 2.75rem;
+  }
+
+  .icon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}

@@ -81,11 +81,13 @@ export function buildGrid(evidence: Evidence, p: SegmentParams): Grid {
   const costs: number[] = [];
   const lengths: number[] = [];
   const downbeat: boolean[] = [];
+  const bars = beats.flatMap((beat, i) => (beat.beatInBar === 1 ? [i] : []));
   let bar = Math.max(1, Math.round(evidence.rhythm.beatsPerBar) || 4);
+  let past = 0;
   beats.forEach((beat, i) => {
     if (beat.beatInBar === 1) {
-      const next = beats.findIndex((b, j) => j > i && b.beatInBar === 1);
-      bar = next > 0 ? next - i : bar;
+      past++;
+      if (past < bars.length) bar = bars[past]! - i;
     }
     const end = beats[i + 1]?.time ?? duration;
     times.push(beat.time);

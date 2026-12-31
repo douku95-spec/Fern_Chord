@@ -51,20 +51,22 @@ export function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { ...PRIVATE, "Cache-Control": "no-store" } });
 }
 
-/** A JSON file as the worker wrote it. The browser asks each time and gets it again only when it changed. */
-export function jsonFile(request: Request, file: StoredFile): Response {
-  const headers = { ...PRIVATE, "Cache-Control": "private, no-cache", ETag: file.etag };
+/** With this, the browser asks each time and gets the file again only when it changed. */
+const CHECK = "private, no-cache";
+
+/** A file as the worker wrote it. */
+function storedFile(request: Request, file: StoredFile, type: string, cache: string): Response {
+  const headers = { ...PRIVATE, "Cache-Control": cache, ETag: file.etag };
   const known = (request.headers.get("if-none-match") ?? "").split(",").map((tag) => tag.trim().replace(/^W\//, ""));
   if (known.includes(file.etag)) return new Response(null, { status: 304, headers });
-  return new Response(file.body, { headers: { ...headers, "Content-Type": "application/json" } });
+  return new Response(file.body, { headers: { ...headers, "Content-Type": type } });
 }
 
-/** A chunk never changes once it is written. */
-export function flac(body: Buffer<ArrayBuffer>): Response {
-  return new Response(body, {
-    headers: { ...PRIVATE, "Content-Type": "audio/flac", "Content-Length": String(body.length), "Cache-Control": "private, max-age=31536000, immutable" },
-  });
-}
+export const jsonFile = (request: Request, file: StoredFile) => storedFile(request, file, "application/json", CHECK);
+
+/** The browser may keep a chunk for good only under an address that a new analysis gives up. */
+export const flac = (request: Request, chunk: StoredFile, forGood: boolean) =>
+  storedFile(request, chunk, "audio/flac", forGood ? "private, max-age=31536000, immutable" : CHECK);
 
 export function eventStream(body: ReadableStream<Uint8Array>): Response {
   // "no-transform" keeps Next from compressing the stream, which would hold events back.

@@ -1,0 +1,619 @@
+.timeline {
+  --head: 7.5rem;
+  /* Where time zero sits inside the scroller. */
+  --origin: var(--head);
+  --wave-height: 5rem;
+  --leaf-height: 4.75rem;
+  position: relative;
+  min-width: 0;
+}
+
+/* With one lane the chart takes the room the others leave. */
+.timeline[data-solo] {
+  --wave-height: clamp(4rem, 18vh, 11rem);
+  --leaf-height: clamp(5.25rem, 17vh, 9.5rem);
+}
+
+.scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-padding-inline: calc(var(--head) + var(--space-1)) var(--space-2);
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.track {
+  position: relative;
+  width: calc(var(--head) + var(--width) + var(--space-3));
+  padding-bottom: var(--space-1);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--head) var(--width);
+}
+
+/* Lane names stay put while the music scrolls beneath them. */
+.head {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  padding: 0.75rem var(--space-1) 0 var(--space-3);
+  background: var(--bg) var(--grain);
+  border-right: var(--border-hair);
+  font: var(--type-label);
+}
+
+.head h3 {
+  font: inherit;
+}
+
+.head small {
+  display: block;
+  margin-top: 0.125rem;
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.125rem;
+}
+
+.hide {
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 6px 2px 6px 2px;
+  color: var(--text-muted);
+}
+
+.hide:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.rulerHead {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-block: 0.25rem 0.5rem;
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+/* The combined lane is the crown; each instrument is a stem that joins it. */
+[data-lane] > .head::before {
+  content: "";
+  position: absolute;
+  left: 0.625rem;
+  top: 0;
+  width: 0.5rem;
+  height: 1.25rem;
+  border: solid var(--primary);
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 0.5rem;
+}
+
+[data-lane]:has(~ [data-lane]) > .head::after {
+  content: "";
+  position: absolute;
+  left: 0.625rem;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--primary);
+}
+
+[data-lane="combined"] > .head::before {
+  left: 0.375rem;
+  top: 0.875rem;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+[data-lane="combined"]:has(~ [data-lane]) > .head::after {
+  top: 1.125rem;
+}
+
+.ruler {
+  position: relative;
+  height: 3.25rem;
+}
+
+.ruler[data-sections] {
+  height: 4.75rem;
+}
+
+.section,
+.key {
+  position: absolute;
+  top: 0;
+  height: 1.5rem;
+  border-left: 1px solid var(--line-strong);
+}
+
+.ruler[data-sections] .key {
+  top: 1.5rem;
+}
+
+.section {
+  border-left: 2px solid var(--primary);
+  background: linear-gradient(to right, var(--primary-soft), transparent 12rem);
+}
+
+.section span,
+.key span {
+  font: var(--type-small);
+}
+
+.section > span,
+.key > span {
+  position: sticky;
+  left: calc(var(--head) + var(--space-1));
+  display: inline-block;
+  padding: 0.25rem var(--space-1) 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar {
+  position: absolute;
+  bottom: 0.375rem;
+  padding-left: 0.375rem;
+  white-space: nowrap;
+  font: var(--type-time);
+  color: var(--text-muted);
+}
+
+.bar b {
+  margin-left: 0.375rem;
+  color: var(--text);
+}
+
+.bar b:first-child {
+  margin-left: 0;
+}
+
+.beat,
+.downbeat {
+  position: absolute;
+  bottom: 0;
+  height: 0.375rem;
+  border-left: 1px solid var(--line-strong);
+}
+
+/* A downbeat runs on through every lane as the bar line. */
+.downbeat {
+  height: 1.375rem;
+}
+
+.downbeat[data-pickup] {
+  height: 0.375rem;
+}
+
+/* The stretch that repeats. */
+.loop {
+  position: absolute;
+  bottom: 0;
+  z-index: 1;
+  height: 1.75rem;
+  border: solid var(--live);
+  border-width: 3px 0 0;
+  background: color-mix(in srgb, var(--live) 18%, transparent);
+  pointer-events: none;
+}
+
+.loopEnd {
+  position: absolute;
+  top: -3px;
+  bottom: 0;
+  width: 1.5rem;
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.loopEnd::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 0.5rem;
+  background: var(--live);
+}
+
+.loopEnd[data-end="start"] {
+  left: -0.75rem;
+}
+
+.loopEnd[data-end="start"]::before {
+  left: 0.75rem;
+  border-radius: 3px 0 0 3px;
+}
+
+.loopEnd[data-end="end"] {
+  right: -0.75rem;
+}
+
+.loopEnd[data-end="end"]::before {
+  right: 0.75rem;
+  border-radius: 0 3px 3px 0;
+}
+
+.wave {
+  position: relative;
+  height: var(--wave-height);
+  border-block: var(--border-hair);
+  cursor: text;
+}
+
+.wave canvas {
+  position: sticky;
+  left: var(--head);
+  display: block;
+  height: 100%;
+}
+
+.lane {
+  position: relative;
+  padding-top: var(--space-1);
+  border-bottom: var(--border-hair);
+  animation: grow-lane var(--motion-grow) var(--ease-grow);
+  transform-origin: left top;
+}
+
+[data-lane="combined"] .lane {
+  padding-top: 0.75rem;
+}
+
+.chords {
+  position: relative;
+  height: 2.5rem;
+}
+
+[data-lane="combined"] .chords {
+  height: var(--leaf-height);
+}
+
+.leaf {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius-leaf);
+  background: var(--raised);
+  color: var(--text);
+  text-align: left;
+  transition: background-color var(--motion-quick), color var(--motion-quick);
+}
+
+[data-lane="combined"] .leaf {
+  justify-content: space-between;
+  padding-block: 0.625rem 0.875rem;
+}
+
+.leaf[data-fn="tonic"] {
+  background: var(--fn-tonic-fill);
+}
+.leaf[data-fn="subdominant"] {
+  background: var(--fn-subdominant-fill);
+}
+.leaf[data-fn="dominant"] {
+  background: var(--fn-dominant-fill);
+}
+.leaf[data-fn="other"] {
+  background: var(--fn-other-fill);
+}
+
+
+.leaf[data-narrow] {
+  padding-inline: 0.1875rem;
+}
+
+/* One held note is not a chord, so it gets an outline instead of a full leaf. */
+.leaf[data-kind="note"],
+.leaf[data-kind="none"] {
+  background: transparent;
+  border-color: var(--line-strong);
+}
+
+.leaf[data-kind="none"] {
+  border-color: var(--line);
+  color: var(--text-muted);
+}
+
+.leaf[data-unsure] {
+  border: var(--border-unsure);
+}
+
+.leaf:hover {
+  border-color: var(--line-strong);
+}
+
+.leaf[data-unsure]:hover {
+  border-color: var(--warm);
+}
+
+.leaf[data-marked] {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.leaf[aria-current="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.leaf[data-unsure][aria-current="true"] {
+  border-color: var(--on-primary);
+}
+
+.leaf[data-live] {
+  box-shadow: inset 0 -3px 0 var(--live);
+}
+
+/* Live on primary is too close in tone, so a line of background parts them. */
+.leaf[data-live][aria-current="true"] {
+  box-shadow: inset 0 -3px 0 var(--live), inset 0 -5px 0 var(--bg);
+}
+
+.leaf:focus-visible {
+  z-index: 3;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.name {
+  font: var(--type-chord-md);
+}
+
+[data-lane="combined"] .name {
+  font: var(--type-chord-lg);
+}
+
+[data-solo] [data-lane="combined"] .leaf {
+  border-radius: var(--radius-leaf-lg);
+  padding-block: 0.875rem 1.25rem;
+}
+
+.tags {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  height: 0.875rem;
+}
+
+/* The edges of the chosen chord, for the mouse. They lie inside it, so a narrow neighbour can still be clicked. */
+.grips {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 2rem;
+  left: 0;
+  width: 0;
+}
+
+.grip {
+  position: absolute;
+  inset-block: 0.75rem 0;
+  width: 0.75rem;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.grip[data-edge="end"] {
+  margin-left: calc(-0.75rem - 3px);
+}
+
+.grip::before {
+  content: "";
+  position: absolute;
+  inset-block: 25%;
+  left: 1px;
+  width: 0.375rem;
+  border: 1px solid var(--bg);
+  border-radius: 3px;
+  background: var(--text);
+}
+
+.grip[data-edge="end"]::before {
+  left: auto;
+  right: 1px;
+}
+
+.draft {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--warm);
+}
+
+.roots {
+  position: relative;
+  width: 0;
+  height: 2rem;
+}
+
+.roots svg {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: var(--root-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.roots > span {
+  position: absolute;
+  white-space: nowrap;
+  font: var(--type-note);
+  color: var(--text-muted);
+  transform: translateY(-50%);
+}
+
+.coming {
+  padding: var(--space-1) var(--space-3);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.back {
+  position: absolute;
+  z-index: 5;
+  right: var(--space-3);
+  bottom: 1.25rem;
+  box-shadow: var(--shadow);
+}
+
+.playhead {
+  position: absolute;
+  z-index: 3;
+  top: 1.75rem;
+  bottom: var(--space-1);
+  left: var(--origin);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--live);
+  box-shadow: var(--glow);
+  pointer-events: none;
+}
+
+.playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50% 50% 50% 2px;
+  background: var(--live);
+  transform: rotate(-45deg);
+}
+
+@keyframes grow-lane {
+  from {
+    opacity: 0;
+    transform: scaleY(0.6);
+  }
+}
+
+/* A laptop at 200%. */
+@media (min-width: 720px) and (max-height: 559px) {
+  .timeline,
+  .timeline[data-solo] {
+    --wave-height: 2.5rem;
+    --leaf-height: 4.75rem;
+  }
+}
+
+/* On a phone the names sit above their lanes, so the music gets the full width. */
+@media (max-width: 719px) {
+  .timeline {
+    --head: 0px;
+    --origin: 1rem;
+  }
+
+  .track {
+    width: calc(var(--origin) + var(--width) + var(--space-2));
+    padding-left: var(--origin);
+  }
+
+  /* The chord names have to be in view above the player. */
+  .timeline,
+  .timeline[data-solo] {
+    --wave-height: 3rem;
+  }
+
+  .row {
+    grid-template-columns: var(--width);
+  }
+
+  .head {
+    left: 0.5rem;
+    width: max-content;
+    padding: var(--space-1) var(--space-1) 0 0.875rem;
+    border-right: 0;
+    background: none;
+  }
+
+  /* Too small for a finger. The song tools have a switch for each lane. */
+  .hide {
+    display: none;
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 1.75rem;
+  }
+
+  .head small {
+    margin: 0;
+  }
+
+  .back {
+    right: var(--space-2);
+  }
+
+  .rulerHead {
+    display: none;
+  }
+
+  [data-lane] > .head::before,
+  [data-lane="combined"] > .head::before {
+    left: 0;
+    top: 0.875rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border: 0;
+    border-radius: 50%;
+    background: var(--primary);
+  }
+
+  [data-lane]:has(~ [data-lane]) > .head::after,
+  [data-lane="combined"]:has(~ [data-lane]) > .head::after {
+    content: none;
+  }
+
+  .lane,
+  [data-lane="combined"] .lane {
+    padding-top: var(--space-half);
+  }
+
+  .wave {
+    margin-top: var(--space-half);
+  }
+}
+
+@media (forced-colors: active) {
+  .leaf {
+    border-color: ButtonText;
+  }
+
+  .leaf[aria-current="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .playhead {
+    background: Highlight;
+  }
+}

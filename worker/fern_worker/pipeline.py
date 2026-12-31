@@ -15,7 +15,7 @@ from fern_worker.listener import Listener
 from fern_worker.playback import Playback, load_mono
 
 # Raise a number when a stage's code changes its results, so old cached results are left alone.
-VERSIONS = {"decode": 2, "rhythm": 2, "sketch": 1, "stems": 2, "notes": 4}
+VERSIONS = {"decode": 3, "rhythm": 3, "sketch": 2, "stems": 2, "notes": 4}
 
 
 class Job:
@@ -40,7 +40,7 @@ class Job:
     @property
     def mono(self) -> np.ndarray:
         if self._mono is None:
-            self._mono = audio.load_mono(self.mix)
+            self._mono = audio.lifted(audio.load_mono(self.mix))
         return self._mono
 
     def drop_mono(self) -> None:

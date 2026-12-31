@@ -115,16 +115,41 @@ def test_scratched_mp3_still_works_with_a_warning(mp3, tmp_path):
     assert decoded.seconds > 25 and "damaged" in decoded.warnings[0]
 
 
-def test_cut_short_wav_is_refused_or_flagged(tmp_path):
-    whole = clips.save(clips.song(bars=8)[0], tmp_path / "whole.wav").read_bytes()
-    for share, refused in ((0.3, True), (0.8, False)):
-        path = tmp_path / f"cut{share}.wav"
-        path.write_bytes(whole[: int(len(whole) * share)])
-        try:
-            decoded = audio.decode(path, tmp_path / "out.wav")
-            assert decoded.warnings and not refused
-        except audio.InputError as e:
-            assert "cut short" in str(e) and refused
+@pytest.mark.parametrize("kind", ["wav", "mp3"])
+def test_a_file_that_is_cut_short_is_analysed_as_far_as_it_goes(tmp_path, mp3, kind):
+    whole = mp3.read_bytes() if kind == "mp3" else clips.save(clips.song(bars=12)[0], tmp_path / "w.wav").read_bytes()
+    path = tmp_path / f"cut.{kind}"
+    path.write_bytes(whole[: len(whole) // 5 | 1])
+    decoded = audio.decode(path, tmp_path / "out.wav")
+    assert decoded.seconds > 4 and "cut short" in decoded.warnings[0]
+    path.write_bytes(whole[: len(whole) // 100])
+    with pytest.raises(audio.InputError, match="half a second|damaged") as e:
+        audio.decode(path, tmp_path / "out.wav")
+    assert e.value.code == "corrupt"
+
+
+def with_data_size(path, size):
+    data = bytearray(path.read_bytes())
+    at = data.index(b"data") + 4
+    data[at : at + 4] = size.to_bytes(4, "little")
+    path.write_bytes(data)
+    return path
+
+
+@pytest.mark.parametrize("size", [0, 0x7FFF0000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF])
+def test_a_wav_of_unknown_length_goes_by_its_data(tmp_path, size):
+    path = with_data_size(clips.save(clips.song(bars=2)[0], tmp_path / "a.wav"), size)
+    decoded = audio.decode(path, tmp_path / "out.wav")
+    assert decoded.seconds == pytest.approx(clips.song(bars=2)[0].shape[0] / 44100, abs=0.01) and not decoded.warnings
+    too_long(path)
+    with pytest.raises(audio.InputError, match="21 minutes") as e:
+        audio.check(with_data_size(path, size))
+    assert e.value.code == "too-long"
+
+
+def test_a_header_that_promises_too_much_is_not_a_long_song(tmp_path):
+    path = with_data_size(clips.save(clips.song(bars=2)[0], tmp_path / "a.wav"), 0x7FFEFFFF)
+    assert "cut short" in audio.decode(path, tmp_path / "out.wav").warnings[0]
 
 
 def test_mono_keeps_its_level(tmp_path):
@@ -133,6 +158,42 @@ def test_mono_keeps_its_level(tmp_path):
     audio.decode(tmp_path / "mono.wav", tmp_path / "out.wav")
     got, _ = sf.read(str(tmp_path / "out.wav"))
     assert np.allclose(got[:, 0], got[:, 1]) and np.allclose(got[:, 0], x, atol=1e-3)
+
+
+@pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf, 1e200, 1e6])
+@pytest.mark.parametrize("rate", [44100, 48000])
+def test_samples_that_are_not_sound_are_refused(tmp_path, value, rate):
+    x = clips.song(bars=1)[0].astype(np.float64)
+    x[-5000, 1] = value
+    sf.write(str(tmp_path / "bad.wav"), x, rate, subtype="DOUBLE")
+    with pytest.raises(audio.InputError, match="not valid sound") as e:
+        audio.check(tmp_path / "bad.wav")
+    assert e.value.code == "corrupt"
+
+
+@pytest.mark.parametrize(
+    "rate, channels, kind",
+    [(8000, 1, "PCM_U8"), (192000, 2, "PCM_24"), (44100, 6, "PCM_16"), (48000, 2, "DOUBLE"), (22050, 3, "FLOAT"), (44100, 2, "ULAW")],
+)
+def test_other_kinds_of_wav_decode_to_the_same_music(tmp_path, rate, channels, kind):
+    t = np.arange(2 * rate) / rate
+    x = 0.4 * np.sin(2 * np.pi * 220 * t)
+    sf.write(str(tmp_path / "odd.wav"), np.repeat(x[:, None], channels, 1), rate, subtype=kind)
+    decoded = audio.decode(tmp_path / "odd.wav", tmp_path / "out.wav")
+    got, got_rate = sf.read(str(tmp_path / "out.wav"), always_2d=True)
+    assert got_rate == 44100 and got.shape[1] == 2 and decoded.seconds == pytest.approx(2, abs=0.01) and not decoded.warnings
+    want = np.sin(2 * np.pi * 220 * np.arange(len(got)) / 44100)
+    assert np.corrcoef(got[2000:-2000, 0], want[2000:-2000])[0, 1] > 0.99
+
+
+def test_silence_is_said_and_quiet_songs_are_lifted(tmp_path):
+    song = clips.song(bars=1)[0].astype(np.float32)
+    said = audio.decode(clips.save(song * 0, tmp_path / "silent.wav"), tmp_path / "out.wav").warnings
+    assert "silent" in said[0]
+    y = song[:, 0]
+    assert audio.lifted(y) is y
+    assert np.abs(audio.lifted(y * 0.01)).max() == pytest.approx(audio.LIFTED_PEAK)
+    assert not audio.lifted(y * 0).any(), "silence must not become noise"
 
 
 @pytest.mark.parametrize("cents", [-30, 0, 20])

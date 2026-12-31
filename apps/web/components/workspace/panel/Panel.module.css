@@ -1,0 +1,365 @@
+.panel {
+  position: relative;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.close {
+  position: absolute;
+  z-index: 1;
+  top: 0.625rem;
+  right: var(--space-2);
+}
+
+/* Narrow screens: the chosen chord in one line above the player. */
+.strip {
+  grid-area: strip;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3.5rem;
+  padding: var(--space-half) var(--space-2);
+  border-top: var(--border-hair);
+  background: var(--surface);
+  text-align: left;
+}
+
+.stripName {
+  font: var(--type-chord-lg);
+}
+
+.stripWhere {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.stripWhere > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.stripMore {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font: var(--type-label);
+  color: var(--primary);
+}
+
+.sheet {
+  position: relative;
+  z-index: 4;
+  grid-row: main-start / strip-end;
+  grid-column: 1;
+  display: grid;
+  align-content: start;
+  align-self: end;
+  max-height: calc(100% - 1.5rem);
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border-top: var(--border-control);
+  border-radius: 28px 6px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.35);
+  animation: sprout var(--motion-unfurl) var(--ease-grow);
+}
+
+.sheet:focus-visible {
+  outline-offset: -3px;
+}
+
+.sheet > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.sheet > .close {
+  position: sticky;
+  top: 0;
+  right: 0;
+  align-self: start;
+  justify-self: end;
+  margin-top: calc(var(--space-1) * -1);
+  background: var(--surface);
+}
+
+/* Song tools */
+.tools {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.tools > h2 {
+  margin-bottom: var(--space-1);
+  font: var(--type-title);
+  font-size: 1.375rem;
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+}
+
+.group {
+  border-top: var(--border-hair);
+}
+
+.group > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.group > summary h3 {
+  font: var(--type-heading);
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+}
+
+.group > summary svg {
+  color: var(--text-muted);
+  transition: transform var(--motion-quick);
+}
+
+.group[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.groupBody {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+}
+
+.groupBody button {
+  align-self: flex-start;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.part + .part {
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--line);
+}
+
+.part h4 {
+  margin: 0;
+  font: var(--type-label);
+}
+
+.note {
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.message {
+  font: var(--type-small);
+  color: var(--warm);
+}
+
+.message:empty {
+  display: none;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.75rem;
+  font: var(--type-small);
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.list {
+  font: var(--type-small);
+}
+
+.list b {
+  font-weight: 650;
+}
+
+.yours {
+  margin-left: var(--space-1);
+  color: var(--warm);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.line label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.line input {
+  width: 5rem;
+}
+
+.line .grow {
+  flex: 1 1 100%;
+}
+
+.line .grow input {
+  width: 100%;
+}
+
+.ways {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ways legend {
+  padding: 0;
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.counted {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.counted input[type="number"] {
+  width: 4.5rem;
+}
+
+.done {
+  padding: var(--space-1) var(--space-2);
+  border-left: 3px solid var(--primary);
+  background: var(--primary-soft);
+  font: var(--type-small);
+}
+
+.switches > div {
+  display: flex;
+  align-items: center;
+  font: var(--type-small);
+}
+
+.part [aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tap summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  font: var(--type-label);
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.tap[open] > * + * {
+  margin-top: var(--space-1);
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(0, 8.5rem) auto;
+  align-items: center;
+  font: var(--type-label);
+}
+
+.stepper [aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.stepperValue {
+  font: var(--type-small);
+  text-align: center;
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sections li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-half) var(--space-half);
+}
+
+.bars {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+@keyframes sprout {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+}
+
+@media (max-width: 719px) {
+  .check {
+    min-height: 2.75rem;
+  }
+}
+
+@media (max-height: 559px), (max-width: 719px) and (max-height: 699px) {
+  .sheet {
+    max-height: none;
+  }
+}
+
+/* The page scrolls as one there, and an upright phone still has room for the chosen chord. An open mixer covers it. */
+@media (max-width: 719px) and (min-height: 560px) and (max-height: 699px) {
+  .strip {
+    position: sticky;
+    bottom: var(--player-bar);
+    z-index: 3;
+  }
+}

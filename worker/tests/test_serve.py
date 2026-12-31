@@ -146,6 +146,12 @@ def test_a_bad_file_fails_fast_and_the_next_song_works(serve, clip, tmp_path):
     assert time.monotonic() - start < 2, "a bad file must not wait for the song before it"
     serve.send(type="analyze", job="flac", audio=str(tmp_path / "x.flac"), out=str(tmp_path / "flac"))
     assert serve.until(ends("flac"))[-1]["code"] == "unsupported"
+    x = np.zeros((44100 * 60, 2), np.float32)
+    x[-1, 1] = np.nan
+    sf.write(str(tmp_path / "nan.wav"), x, 44100, subtype="FLOAT")
+    serve.send(type="analyze", job="nan", audio=str(tmp_path / "nan.wav"), out=str(tmp_path / "nan"))
+    assert serve.until(ends("nan"))[-1]["code"] == "corrupt"
+    assert time.monotonic() - start < 4, "none of the bad files may wait"
     assert serve.until(ends("good"))[-1]["type"] == "done"
 
 

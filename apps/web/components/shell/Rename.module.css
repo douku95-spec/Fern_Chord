@@ -1,0 +1,15 @@
+.rename {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: var(--space-1);
+}
+
+.rename input {
+  flex: 1 1 16rem;
+}
+
+.wrong {
+  flex-basis: 100%;
+  color: var(--warm);
+}

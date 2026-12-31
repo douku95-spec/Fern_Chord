@@ -1,0 +1,266 @@
+.library {
+  max-width: 84rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3) var(--space-3);
+}
+
+.title {
+  font: 520 2.25rem/1.15 var(--font-display);
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+  letter-spacing: -0.015em;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.search {
+  width: 16rem;
+}
+
+.list {
+  container: songs / inline-size;
+  display: grid;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-4);
+}
+
+/* One grid for all rows, so that their columns line up. */
+.songs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(12rem, 20rem) auto;
+  column-gap: var(--space-3);
+  border-top: var(--border-hair);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  min-height: 4rem;
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-hair);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.name {
+  overflow: hidden;
+  font: 600 1rem/1.4 var(--font-ui);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.open {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The whole row opens the song; the buttons lie above it. */
+.open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.row:has(.open:hover) {
+  background: var(--surface);
+}
+
+.open:focus-visible {
+  outline: none;
+}
+
+.open:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.facts {
+  display: contents;
+}
+
+.length {
+  font: var(--type-time);
+  text-align: right;
+}
+
+.until {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.until[data-soon] {
+  color: var(--warm);
+}
+
+.trouble strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.trouble {
+  display: block;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--warm);
+}
+
+.wrong {
+  flex-basis: 100%;
+  color: var(--warm);
+}
+
+.actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.retry {
+  margin-right: var(--space-1);
+}
+
+.save {
+  min-width: 5.5rem;
+  justify-content: flex-start;
+}
+
+.save[data-saved] {
+  color: var(--text);
+}
+
+.save[data-saved] svg {
+  fill: var(--primary);
+  color: var(--primary);
+}
+
+.leaving {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: 0.75rem var(--space-2);
+  border-left: 3px solid var(--warm);
+  border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
+  background: var(--surface);
+}
+
+.leaving > svg {
+  color: var(--warm);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  max-width: 34rem;
+  padding: var(--space-3) 0;
+}
+
+.quiet {
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+@container songs (max-width: 60rem) {
+  .songs {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .row {
+    padding: 0.75rem 0;
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1;
+    gap: 0 var(--space-2);
+  }
+
+  .actions {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+
+@container songs (max-width: 34rem) {
+  .facts,
+  .actions {
+    grid-column: 1 / -1;
+  }
+
+  .actions {
+    grid-row: 3;
+    justify-content: flex-start;
+    margin-top: var(--space-half);
+  }
+
+  /* Buttons without a frame line up with the text above by their picture. */
+  .actions > :first-child:not(.retry) {
+    margin-left: calc(var(--space-1) * -1);
+  }
+
+  .leaving {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .leaving > button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 719px) {
+  .head {
+    padding: var(--space-3) var(--space-2) var(--space-2);
+  }
+
+  .title {
+    font-size: 1.75rem;
+  }
+
+  .tools {
+    width: 100%;
+  }
+
+  .search {
+    flex: 1 1 100%;
+  }
+
+  .tools > :not(.search) {
+    flex: 1 1 auto;
+  }
+
+  .list {
+    padding-inline: var(--space-2);
+  }
+}
+
+.warning {
+  margin-top: 0.125rem;
+}
+
+.warning strong {
+  font-weight: inherit;
+  color: var(--warm);
+}

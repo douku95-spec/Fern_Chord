@@ -389,6 +389,37 @@ describe("finding the key", () => {
     ["the Dorian mode", times(3, "Dm F G Dm"), "D minor"],
   ])("stays home with %s", (_, song, key) => expect(keysOf(song)).toBe(key));
 
+  it.each([
+    ["twelve bars in C", "C7:16 F7:8 C7:8 G7 F7 C7:8", "C major"],
+    ["twelve bars in F", "F7:16 Bb7:8 F7:8 C7 Bb7 F7:8", "F major"],
+    ["twelve bars in E", "E7:16 A7:8 E7:8 B7 A7 E7:8", "E major"],
+    ["a quick change", "Bb7 Eb7 Bb7:8 Eb7:8 Bb7:8 F7 Eb7 Bb7 F7", "Bb major"],
+    ["ninths", "G9 C9 G9:8 C9:8 G9:8 D13 C9 G9 D7", "G major"],
+    ["a jazz blues", "F7 Bb7 F7:8 Bb7 Bdim7 F7 D7 Gm7 C7 F7:2 D7:2 Gm7:2 C7:2", "F major"],
+    ["a minor blues", "Am7:16 Dm7:8 Am7:8 F7 E7 Am7 E7", "A minor"],
+  ])("finds the home of a blues: %s", (_, song, key) => expect(keysOf(song)).toBe(key));
+
+  it.each([
+    ["F7 on the way to Bb", "F C C7 F Bb F C7 F F7 Bb Bbmaj7 Gm7 C7 F F7 C7", "F major"],
+    ["F7 and Bb7 in passing", "F:8 F7 Bb7 F:8 C7:8 F F7 Bb7 Bbm F C7 F:8", "F major"],
+    ["Bb7 as a colour", "Fmaj7 Bb7 Fmaj7 Bb7 Fmaj7 Dm7 Gm7 C7 Fmaj7:8", "F major"],
+    ["C7 falling through Bb7", "F:16 Bb7:8 F:8 C7 Bb7 F:8", "F major"],
+    ["a bridge of dominants", `${times(2, "C Am Dm7 G7")} E7:8 A7:8 D7:8 G7:8 ${times(2, "C Am Dm7 G7")} C`, "C major"],
+  ])("does not take sevenths in passing for a blues: %s", (_, song, key) => expect(keysOf(song)).toBe(key));
+
+  it("tells a Dorian vamp from a ii-V", () => {
+    expect(keysOf(times(4, "Dm G Dm C"))).toBe("D minor");
+    expect(keysOf(`${times(4, "Am:8 D:8")} Am:8`)).toBe("A minor");
+    expect(keysOf("Dm G Dm G Dm G Dm G C:8")).toBe("C major");
+    expect(keysOf(times(3, "Dm7 G7 Dm7 G7 Cmaj7:8"))).toBe("C major");
+  });
+
+  it("names the key of a blues from its notes", () => {
+    const bars: [string, number][] = [["C7", 16], ["F7", 8], ["C7", 8], ["G7", 4], ["F7", 4], ["C7", 8]];
+    const evidence = makeEvidence({ parts: { piano: { chords: bars } }, bass: bars.map(([name, beats]) => [{ C: 36, F: 41, G: 43 }[name[0]!]!, beats]) });
+    expect(deriveChart(evidence).keys.map(keyName)).toEqual(["C major"]);
+  });
+
   it("still hears a song move", () => {
     expect(keysOf(`${times(3, "C Am F G")} ${times(3, "D Bm G A")}`)).toBe("C major, D major@48");
     expect(keysOf(`${times(3, "C Am F G")} ${times(3, "Eb Cm Ab Bb")}`)).toBe("C major, Eb major@48");

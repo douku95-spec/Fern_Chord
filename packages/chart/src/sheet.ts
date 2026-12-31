@@ -31,7 +31,7 @@ export interface SheetBar {
 /** A chart cut down to what goes on paper. */
 export interface Sheet {
   title: string;
-  /** Of the first bar, as in the heading. */
+  /** As in the heading: the key of the first bar and the meter of the first full one. */
   key: ChartKey | null;
   meter: string;
   /** "Key", "Tempo" and so on, in printing order. */
@@ -76,10 +76,12 @@ export function buildSheet(chart: Chart, options: ExportOptions): Sheet {
   const opening = groups[0];
   if (opening && opening.label === null && opening.bars.length > 1 && opening.bars[0]!.bar.number === 0 && silent(opening.bars[0]!)) opening.bars.shift();
 
-  const first = groups[0]?.bars[0];
+  const [first, second] = groups.flatMap((group) => group.bars);
+  const full = first?.bar.number === 0 && second ? second : first;
   const key = first ? keyAtTime(chart, first.bar.start) : (chart.keys[0] ?? null);
-  const meter = first ? `${first.bar.beatsPerBar}/${first.bar.beatUnit}` : "";
+  const meter = full ? `${full.bar.beatsPerBar}/${full.bar.beatUnit}` : "";
   if (first) Object.assign(first, { key: null, newMeter: false });
+  if (full) full.newMeter = false;
   const facts = [
     { name: "Key", value: key?.text ?? "" },
     { name: "Tempo", value: String(Math.round(chart.tempoBpm)) },

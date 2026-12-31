@@ -1,0 +1,141 @@
+.demo {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.demo:hover {
+  border-color: var(--primary);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.title {
+  display: block;
+  font: 560 1.375rem/1.3 var(--font-display);
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin-top: var(--space-half);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+/* The first bars, laid out like the song page. The height is there before the chart is. */
+.strip {
+  container: strip / inline-size;
+  overflow: hidden;
+  position: relative;
+  display: block;
+  height: 11rem;
+}
+
+.bars span {
+  position: absolute;
+  top: 0;
+  height: 1.5rem;
+  padding-left: var(--space-1);
+  border-left: 1px solid var(--line-strong);
+  font: var(--type-time);
+  color: var(--text-muted);
+}
+
+.wave {
+  position: absolute;
+  top: 1.75rem;
+  left: 0;
+  width: 100%;
+  height: 4rem;
+  fill: none;
+  stroke: var(--wave);
+}
+
+.wave path {
+  stroke-width: 0.5;
+}
+
+.chords > .leaf {
+  position: absolute;
+  top: 6.5rem;
+  display: flex;
+  align-items: flex-end;
+  height: 4.25rem;
+  padding: 0 0.625rem 0.75rem;
+  overflow: hidden;
+  border-radius: var(--radius-leaf);
+  background: var(--raised);
+  font: var(--type-chord-lg);
+  animation: grow var(--motion-unfurl) var(--ease-grow);
+  transform-origin: left bottom;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+  font: var(--type-label);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.line svg {
+  color: var(--primary);
+}
+
+.line:hover span {
+  text-decoration: underline;
+}
+
+@media (max-width: 719px) {
+  .demo {
+    padding: var(--space-2);
+  }
+}
+
+/* Four bars are enough where eight would be too narrow to read. */
+@container strip (max-width: 28rem) {
+  .bars,
+  .chords {
+    position: absolute;
+    inset: 0;
+    width: 200%;
+  }
+
+  .wave {
+    width: 200%;
+  }
+}
+
+/* A chord of one bar, such as Dsus4, has to fit into its leaf. */
+@container strip (min-width: 28.01rem) and (max-width: 46rem) {
+  .chords > .leaf {
+    padding-inline: 0.5rem 0.125rem;
+    font-size: 1.125rem;
+  }
+}

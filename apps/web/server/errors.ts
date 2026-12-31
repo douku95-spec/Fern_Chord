@@ -10,6 +10,7 @@ const STATUS: Record<UserError["code"], number> = {
   "not-found": 404,
   conflict: 409,
   "bad-request": 400,
+  stopped: 409,
 };
 
 /**
@@ -45,7 +46,7 @@ export const NEXT_STEP: Record<"unsupported" | "corrupt" | "too-long" | "too-lar
   corrupt: "Play the file in a music player to check it, then add a good copy.",
   "too-long": "Cut the song to 20 minutes or less, then add it again.",
   "too-large": "Add a file of 350 MB or less. An MP3 is much smaller than a WAV.",
-  worker: "Retry the song. If it stops again, close other programs first to free memory.",
+  worker: "Analyse the song again. If it stops again, close other programs first to free memory.",
 };
 
 export const diskFull = (missingBytes: number, then: string) =>

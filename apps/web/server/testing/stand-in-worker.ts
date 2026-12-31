@@ -30,29 +30,31 @@ export interface Behaviour {
     | "no-start";
   /** Pause before each step. */
   stepMs: number;
+  /** Goes into the sound and the evidence, to tell one analysis from another. */
+  take: number;
 }
 
 const settings = process.argv[2]!;
-const behaviour = () => ({ mode: "good", stepMs: 5, ...JSON.parse(readFileSync(settings, "utf8")) }) as Behaviour;
+const behaviour = () => ({ mode: "good", stepMs: 5, take: 0, ...JSON.parse(readFileSync(settings, "utf8")) }) as Behaviour;
 const say = (event: WorkerEvent): void => void process.stdout.write(`${JSON.stringify(event)}\n`);
 const cancelled = new Set<string>();
 const CANCELLED = new Error("cancelled");
 const note = (text: string) => appendFileSync(`${settings}.log`, `${text}\n`);
 
-/** Like the real worker, it tries again while the server has the file open. */
-async function write(out: string, name: string, value: unknown): Promise<void> {
+/** Like the real worker, it never changes a file but puts a new one in its place. */
+async function write(out: string, name: string, content: string): Promise<void> {
   const part = path.join(out, `${name}.part`);
-  writeFileSync(part, JSON.stringify(value));
+  writeFileSync(part, content);
   await whenFree(async () => renameSync(part, path.join(out, name)));
 }
 
-export async function writePass(out: string, sha256: string, full: boolean): Promise<void> {
+export async function writePass(out: string, sha256: string, full: boolean, take = 0): Promise<void> {
   const tracks: PlaybackManifest["tracks"] = full ? ["mix", "vocals", "drums", "bass", "guitar", "piano", "other"] : ["mix"];
   const seconds = 6;
   const stem = (name: string) => ({ present: name !== "piano", relativeDb: -6, file: null });
   const evidence: Evidence = {
     schemaVersion: 1,
-    source: { fileName: "source.wav", sha256, durationSec: seconds, tuningCents: 0 },
+    source: { fileName: "source.wav", sha256, durationSec: seconds, tuningCents: take },
     rhythm: { beats: Array.from({ length: 12 }, (_, i) => ({ time: i / 2, beatInBar: (i % 4) + 1 })), tempoBpm: 120, beatsPerBar: 4 },
     sketches: [{ model: "stand-in", segments: [{ start: 0, end: seconds, label: "C:maj", confidence: 0.9 }] }],
     stems: full
@@ -66,15 +68,15 @@ export async function writePass(out: string, sha256: string, full: boolean): Pro
   const peaks: Peaks = { schemaVersion: 1, perSecond: 2, tracks: Object.fromEntries(tracks.map((t) => [t, Array(12).fill(99)])) };
   for (const track of tracks) {
     mkdirSync(path.join(out, "playback", track), { recursive: true });
-    for (const i of [0, 1]) writeFileSync(path.join(out, "playback", track, `000${i}.flac`), `fLaC ${track} ${i}`);
+    for (const i of [0, 1]) await write(path.join(out, "playback", track), `000${i}.flac`, `fLaC ${track} ${i}${take ? ` take ${take}` : ""}`);
   }
-  await write(out, "evidence.json", evidence);
-  await write(out, "playback.json", playback);
-  await write(out, "peaks.json", peaks);
+  await write(out, "evidence.json", JSON.stringify(evidence));
+  await write(out, "playback.json", JSON.stringify(playback));
+  await write(out, "peaks.json", JSON.stringify(peaks));
 }
 
 async function analyse(job: string, audio: string, out: string): Promise<void> {
-  const { mode, stepMs } = behaviour();
+  const { mode, stepMs, take } = behaviour();
   if (cancelled.has(job)) return say({ type: "cancelled", job });
   note(`job ${path.basename(path.dirname(audio))}`);
   const step = async () => {
@@ -102,7 +104,7 @@ async function analyse(job: string, audio: string, out: string): Promise<void> {
     process.exit(3);
   }
   if (mode === "empty-handed") return say({ type: "done", job });
-  await writePass(out, sha256, false);
+  await writePass(out, sha256, false, take);
   say({ type: "pass", job, pass: "sketch" });
   await step();
   if (mode === "crash-after-sketch") process.exit(3);
@@ -112,7 +114,7 @@ async function analyse(job: string, audio: string, out: string): Promise<void> {
   }
   say({ type: "stage", job, stage: "notes", fraction: null });
   await step();
-  await writePass(out, sha256, true);
+  await writePass(out, sha256, true, take);
   say({ type: "pass", job, pass: "full" });
   await step();
   if (mode === "crash-after-full") process.exit(3);

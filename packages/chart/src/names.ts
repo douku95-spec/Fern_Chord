@@ -1,5 +1,6 @@
 import {
-  chordTones, formatChord, formatChordParts, getQuality, mod12, NO_CHORD, spellBass, spellRoot, tonicName, toUnicodeAccidentals, transposeKey,
+  chordTones, formatChord, formatChordParts, getQuality, hasTwoNames, mod12, NO_CHORD, spellBass, spellNote, spellRoot, tonicName, toUnicodeAccidentals,
+  transposeKey,
   type ChordSymbolParts, type Key, type NotationStyle, type SpellingContext,
 } from "@fern/theory";
 import type { Chord, KeyRegion } from "./contract.ts";
@@ -78,25 +79,27 @@ function label(chord: Chord, parts: ChordSymbolParts, plain: string): ChordLabel
   };
 }
 
-const idOf = (chord: Chord | null, key: NamedKey, nextRoot: number | null) =>
-  `${chord?.root},${chord?.quality},${chord?.bass},${key.tonicName},${key.mode},${nextRoot}`;
+const idOf = (chord: Chord | null, key: NamedKey, next: Chord | null) =>
+  `${chord?.root},${chord?.quality},${chord?.bass},${key.tonicName},${key.mode},${next?.root},${next?.quality}`;
+
+const contextOf = (key: NamedKey, next: Chord | null): SpellingContext => ({ key, nextRoot: next?.root ?? null, nextQuality: next?.quality ?? null });
 
 /** Names chords and notes in one key style. Remembers what it has named, since songs repeat. */
 export class Namer {
   private readonly style: NotationStyle;
   private readonly labels = new Map<string, ChordLabel>();
   private readonly toneLists = new Map<string, ToneLabel[]>();
-  private readonly notes = new Map<string, HeardNote>();
+  private readonly notes = new Map<string, Map<number, HeardNote>>();
 
   constructor(style: NotationStyle) {
     this.style = { ...style, accidentals: "ascii" };
   }
 
-  chord(chord: Chord | null, key: NamedKey, nextRoot: number | null): ChordLabel {
+  chord(chord: Chord | null, key: NamedKey, next: Chord | null): ChordLabel {
     if (!chord) return NONE;
-    const id = idOf(chord, key, nextRoot);
+    const id = idOf(chord, key, next);
     let found = this.labels.get(id);
-    if (!found) this.labels.set(id, (found = this.name(chord, { key, nextRoot })));
+    if (!found) this.labels.set(id, (found = this.name(chord, contextOf(key, next))));
     return found;
   }
 
@@ -106,16 +109,16 @@ export class Namer {
 
   /** A single note in a lane, spelled for the key. */
   note(pc: number, key: NamedKey): ChordLabel {
-    const plain = spellRoot(pc, "maj", { key });
+    const plain = spellNote(pc, key);
     const text = toUnicodeAccidentals(plain);
     return { text, plain, root: text, base: "", raised: "", bass: null, spoken: signWords(plain) };
   }
 
-  tones(chord: Chord, key: NamedKey, nextRoot: number | null): ToneLabel[] {
-    const id = idOf(chord, key, nextRoot);
+  tones(chord: Chord, key: NamedKey, next: Chord | null): ToneLabel[] {
+    const id = idOf(chord, key, next);
     let found = this.toneLists.get(id);
     if (!found) {
-      found = chordTones(chord, { key, nextRoot }).map((t) => ({
+      found = chordTones(chord, contextOf(key, next)).map((t) => ({
         pc: t.pc,
         name: toUnicodeAccidentals(t.name),
         degree: t.degree === "1" ? "R" : t.degree.replaceAll("b", "♭").replaceAll("#", "♯"),
@@ -126,25 +129,30 @@ export class Namer {
   }
 
   /** Chord tones keep the letter they have in the chord; other notes follow the key. */
-  private spell(pc: number, chord: Chord | null, key: NamedKey, nextRoot: number | null): string {
-    if (!chord) return spellRoot(pc, "maj", { key });
-    return spellBass({ ...chord, bass: pc }, spellRoot(chord.root, chord.quality, { key, nextRoot }), key);
+  private spell(pc: number, chord: Chord | null, key: NamedKey, next: Chord | null): string {
+    if (!chord) return spellNote(pc, key);
+    return spellBass({ ...chord, bass: pc }, spellRoot(chord.root, chord.quality, contextOf(key, next)), key);
   }
 
-  bassNote(pc: number, chord: Chord | null, key: NamedKey, nextRoot: number | null): string {
-    return toUnicodeAccidentals(this.spell(pc, chord, key, nextRoot));
+  bassNote(pc: number, chord: Chord | null, key: NamedKey, next: Chord | null): string {
+    return toUnicodeAccidentals(this.spell(pc, chord, key, next));
   }
 
-  heard(midi: number, chord: Chord | null, key: NamedKey, nextRoot: number | null): HeardNote {
-    const id = `${midi},${idOf(chord, key, nextRoot)}`;
-    let found = this.notes.get(id);
-    if (!found) this.notes.set(id, (found = this.nameHeard(midi, chord, key, nextRoot)));
-    return found;
+  /** Names the notes heard under one chord. */
+  heard(chord: Chord | null, key: NamedKey, next: Chord | null): (midi: number) => HeardNote {
+    const id = idOf(chord, key, next);
+    let known = this.notes.get(id);
+    if (!known) this.notes.set(id, (known = new Map()));
+    return (midi) => {
+      let found = known.get(midi);
+      if (!found) known.set(midi, (found = this.nameHeard(midi, chord, key, next)));
+      return found;
+    };
   }
 
-  private nameHeard(midi: number, chord: Chord | null, key: NamedKey, nextRoot: number | null): HeardNote {
+  private nameHeard(midi: number, chord: Chord | null, key: NamedKey, next: Chord | null): HeardNote {
     const pc = mod12(midi);
-    const name = this.spell(pc, chord, key, nextRoot);
+    const name = this.spell(pc, chord, key, next);
     // C♭4 is written an octave above the B3 it sounds like.
     const shift = name.includes("b") ? 1 - name.length : name.length - 1;
     const inChord = chord !== null && (pc === chord.bass || getQuality(chord.quality).intervals.includes(mod12(pc - chord.root)));
@@ -160,19 +168,22 @@ function signature({ tonic, mode }: Key): number {
 
 /**
  * Moves the keys and gives each its name. Only F♯/G♭ major and D♯/E♭ minor are
- * open: they follow the other keys of the song, then the side the key came
- * from, then the direction it moved.
+ * open: they take the spelling a person chose, or else follow the other keys of
+ * the song, then the side the key came from, then the direction it moved.
  */
 export function nameKeys(keys: readonly KeyRegion[], semitones: number): NamedKey[] {
   const moved = keys.map((k) => transposeKey(k, semitones));
   let lean = 0;
-  for (const k of moved) if (signature(k) !== 6) lean += Math.sign(signature(k)) * (k.end - k.start);
+  for (const k of moved) {
+    const side = !hasTwoNames(k) ? Math.sign(signature(k)) : k.spelling ? (k.spelling === "sharp" ? 1 : -1) : 0;
+    lean += side * (k.end - k.start);
+  }
   return moved.map((k, i) => {
+    if (!hasTwoNames(k) || k.spelling) return { ...k, tonicName: tonicName(k) };
     let sharp = false;
-    if (signature(k) === 6 && lean !== 0) sharp = lean > 0;
-    else if (signature(k) === 6 && semitones % 12 !== 0) sharp = (Math.sign(signature(keys[i]!)) || Math.sign(semitones)) > 0;
-    const name = signature(k) !== 6 ? tonicName(k) : k.mode === "major" ? (sharp ? "F#" : "Gb") : sharp ? "D#" : "Eb";
-    return { ...k, tonicName: name };
+    if (lean !== 0) sharp = lean > 0;
+    else if (semitones % 12 !== 0) sharp = (Math.sign(signature(keys[i]!)) || Math.sign(semitones)) > 0;
+    return { ...k, tonicName: tonicName({ ...k, spelling: sharp ? "sharp" : "flat" }) };
   });
 }
 

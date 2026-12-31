@@ -1,13 +1,19 @@
 import { atDetail, parseChord, sameChord, transpose } from "@fern/theory";
-import type { Chord, ChartEdits, ChordOverride, LaneName } from "./contract.ts";
+import type { Chord, ChartEdits, ChordOverride, LaneName, PitchedStem } from "./contract.ts";
 import { EPS, Lattice } from "./rhythm.ts";
+import { hasSound, isFound } from "./song.ts";
 import type { Chart, ChartEvent, ChartReading } from "./view.ts";
 import { laneOf } from "./view.ts";
 
-/** `message` is ready to show: what is wrong and what to do. An edit that changes nothing gives back the same `edits`. */
-export type EditResult = { ok: true; edits: ChartEdits } | { ok: false; message: string };
+/**
+ * `message` is ready to show: what is wrong and what to do. So is `note`, for an
+ * edit that worked but not quite as asked. `suggestion` is the closest chord
+ * that can be typed instead. An edit that changes nothing gives back the same
+ * `edits`.
+ */
+export type EditResult = { ok: true; edits: ChartEdits; note?: string } | { ok: false; message: string; suggestion?: string };
 
-export const done = (edits: ChartEdits): EditResult => ({ ok: true, edits });
+export const done = (edits: ChartEdits, note?: string): EditResult => ({ ok: true, edits, ...(note && { note }) });
 export const refuse = (message: string): EditResult => ({ ok: false, message });
 
 export function nextId(prefix: string, taken: readonly { id: string }[]): string {
@@ -63,7 +69,7 @@ const latticeOf = (chart: Chart) => new Lattice(chart.song.rhythm, chart.duratio
 export function retype(edits: ChartEdits, chart: Chart, event: ChartEvent, text: string, options: { as?: "sounding" | "shape" } = {}): EditResult {
   if (!text.trim()) return refuse("Type a chord such as Dm7, or N.C. for no chord.");
   const read = parseChord(text);
-  if (!read.ok) return refuse(read.message);
+  if (!read.ok) return read;
   const { transpose: up, capo } = chart.view;
   const chord = transpose(read.chord, (options.as === "shape" ? capo : 0) - up);
   if (event.lane === "bass") {
@@ -71,8 +77,8 @@ export function retype(edits: ChartEdits, chart: Chart, event: ChartEvent, text:
       return refuse("The bass lane holds single notes. Type a note such as Eb, or N.C. for silence.");
     }
     if ((chord?.root ?? null) === event.note) return done(edits);
-  } else if (event.kind !== "note" && sameChord(chord, atDetail(event.chord, chart.view.detail))) return done(edits);
-  return done(place(edits, chart, event.lane, [{ start: event.start, end: event.end, chord, origin: "typed" }]));
+  } else if (event.kind !== "note" && sameChord(chord, atDetail(event.chord, chart.view.detail))) return done(edits, read.note);
+  return done(place(edits, chart, event.lane, [{ start: event.start, end: event.end, chord, origin: "typed" }]), read.note);
 }
 
 /** Takes one of `event.alternates` as the chord. */
@@ -99,8 +105,9 @@ export function merge(edits: ChartEdits, chart: Chart, keep: ChartEvent, other: 
 }
 
 /**
- * Moves the line between a block and its neighbour to the closest beat. Both
- * keep at least one beat, or half of one when there is no beat between them.
+ * Moves the line between a block and its neighbour to the closest beat on the
+ * side it is dragged to. Both keep at least one beat, or half of one when there
+ * is no beat between them.
  */
 export function moveBoundary(edits: ChartEdits, chart: Chart, event: ChartEvent, edge: "start" | "end", time: number): EditResult {
   const events = laneOf(chart, event.lane)?.events ?? [];
@@ -108,8 +115,9 @@ export function moveBoundary(edits: ChartEdits, chart: Chart, event: ChartEvent,
   const left = edge === "start" ? events[i - 1] : event;
   const right = edge === "start" ? event : events[i + 1];
   if (i < 0 || !left || !right) return refuse(edge === "start" ? "This is where the song starts." : "This is where the song ends.");
-  const places = latticeOf(chart).between(left.start, right.end);
-  const at = places.length ? closest(places, time) : left.end;
+  // A chord that starts off the beat has beats on both sides of its line.
+  const places = latticeOf(chart).between(left.start, right.end).filter((t) => (time < left.end ? t < left.end : t > left.end));
+  const at = places.length ? closest([...places, left.end], time) : left.end;
   if (Math.abs(at - left.end) <= EPS) return done(edits);
   return done(
     place(edits, chart, event.lane, [
@@ -132,4 +140,25 @@ export function revert(edits: ChartEdits, event: ChartEvent): EditResult {
 /** L6: whether the vocals count as harmony. */
 export function setVocals(edits: ChartEdits, includeVocals: boolean): EditResult {
   return done(edits.includeVocals === includeVocals ? edits : { ...edits, includeVocals });
+}
+
+/**
+ * L8: shows an instrument that was judged absent, or hides one that is wrong.
+ * Null goes back to what was found. The combined lane stays the same, and the
+ * edits in a hidden lane come back with it.
+ */
+export function showLane(edits: ChartEdits, chart: Chart, name: PitchedStem, on: boolean | null): EditResult {
+  if (name === "vocals") return refuse("The vocals have their own switch. Count them as harmony to see their lane.");
+  const { evidence } = chart.song;
+  const found = isFound(evidence, name);
+  if (on && !found) {
+    if (!evidence.notes) return refuse("The instruments are still being read. Try again when that is done.");
+    const instrument = name === "other" ? "other instruments" : name;
+    if (!hasSound(chart.song, name)) return refuse(`No notes were heard from the ${instrument}, so there is no lane to show.`);
+  }
+  const { lanes: { [name]: before, ...others } = {}, ...rest } = edits;
+  const after = on === found ? null : on;
+  if ((before ?? null) === after) return done(edits);
+  const lanes = after === null ? others : { ...others, [name]: after };
+  return done(Object.keys(lanes).length ? { ...rest, lanes } : rest);
 }

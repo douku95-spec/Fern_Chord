@@ -11,13 +11,17 @@ export const STATES = 12 * Q;
 const qualityIndex = new Map(QUALITIES.map((q, i) => [q.id, i]));
 
 interface Templates {
-  /** Q rows of 12: what each heard interval adds to the cost (negative for chord tones). */
+  /** 12 rows of Q: what each heard interval adds to the cost (negative for chord tones). */
   coefficient: Float64Array;
-  /** Q rows of 12: cost of not hearing that chord tone; 0 where the interval is not in the chord. */
+  /** 12 rows of Q: cost of not hearing that chord tone; 0 where the interval is not in the chord. */
   missing: Float64Array;
-  /** Q rows of 12: cost of having that interval in the bass, before any "foreign" extras. */
+  /** 12 rows of Q: cost of having that interval in the bass, before any "foreign" extras. */
   bass: Float64Array;
-  /** Cost of the chord with nothing heard, prior included. */
+  /** The same shape: cost of a colour tone found only in the bass, which is weak proof of itself, and 0 elsewhere. */
+  colour: Float64Array;
+  /** The same shape: cost of a bass outside the chord that also sounds higher up, and 0 elsewhere. */
+  foreign: Float64Array;
+  /** Cost of the chord with nothing heard, without the prior. */
   silent: Float64Array;
   prior: Float64Array;
 }
@@ -55,27 +59,37 @@ function templatesFor(p: NamingParams): Templates {
     coefficient: new Float64Array(Q * 12).fill(p.extra),
     missing: new Float64Array(Q * 12),
     bass: new Float64Array(Q * 12),
+    colour: new Float64Array(Q * 12),
+    foreign: new Float64Array(Q * 12),
     silent: new Float64Array(Q),
     prior: new Float64Array(Q),
   };
   QUALITIES.forEach((quality, q) => {
     t!.prior[q] = p.quality[quality.id] ?? quality.tier * 0.5;
-    t!.silent[q] = t!.prior[q]!;
+    let silent = t!.prior[q]!;
     for (let i = 0; i < 12; i++) {
       const at = quality.intervals.indexOf(i);
-      t!.bass[q * 12 + i] = bassCost(at < 0 ? undefined : quality.degrees[at], p);
+      t!.bass[i * Q + q] = bassCost(at < 0 ? undefined : quality.degrees[at], p);
+      const cost = at < 0 ? 0 : roleCost(quality, i, quality.degrees[at]!, p);
+      if (!(cost > 0)) t!.foreign[i * Q + q] = p.bass.foreignDoubled;
+      // Third, fifth and root are ordinary basses.
+      else if (t!.bass[i * Q + q]! >= p.bass.seventh) t!.colour[i * Q + q] = p.bass.colourOnlyInBass;
       if (at < 0) continue;
-      const cost = roleCost(quality, i, quality.degrees[at]!, p);
-      t!.missing[q * 12 + i] = cost;
-      t!.coefficient[q * 12 + i] = -cost;
-      t!.silent[q]! += cost;
+      t!.missing[i * Q + q] = cost;
+      t!.coefficient[i * Q + q] = -cost;
+      silent += cost;
     }
+    t!.silent[q] = silent - t!.prior[q]!;
   });
   templateCache.set(p, t);
   return t;
 }
 
 const ALT = qualityIndex.get("7alt")!;
+
+/** Working space of `scoreStates`: the rows of the sounding intervals, filled up with zeros. */
+const rows = new Int32Array(12);
+const loudness = new Float64Array(12);
 
 /** Notes as the scorer sees them: 0 is absent, 1 is clearly there. */
 export interface Presence {
@@ -116,7 +130,7 @@ export function scoreStates(
   const bassUpper = bass === null ? 0 : heard[bass]!;
   const bassGain = bassHeard - bassUpper;
   const shareCost = bass === null ? 0 : p.bass.share * (1 - presence.bassShare) * bassCertainty;
-  const { coefficient, missing } = t;
+  const { coefficient, missing, silent, bass: relation, colour, foreign } = t;
   const sketchFrom = sketch ? sketch.from * STATES : 0;
   const sketchTo = sketch ? sketch.to * STATES : 0;
   for (let root = 0; root < 12; root++) {
@@ -124,35 +138,44 @@ export function scoreStates(
       out.fill(Infinity, root * Q, (root + 1) * Q);
       continue;
     }
-    const x0 = heard[root]!, x1 = heard[(root + 1) % 12]!, x2 = heard[(root + 2) % 12]!, x3 = heard[(root + 3) % 12]!;
-    const x4 = heard[(root + 4) % 12]!, x5 = heard[(root + 5) % 12]!, x6 = heard[(root + 6) % 12]!;
-    const x7 = heard[(root + 7) % 12]!, x8 = heard[(root + 8) % 12]!, x9 = heard[(root + 9) % 12]!;
-    const x10 = heard[(root + 10) % 12]!, x11 = heard[(root + 11) % 12]!;
-    const bassInterval = bass === null ? 0 : (bass - root + 12) % 12;
-    for (let q = 0; q < Q; q++) {
-      const k = q * 12;
-      let cost =
-        t.silent[q]! - t.prior[q]! +
-        coefficient[k]! * x0 + coefficient[k + 1]! * x1 + coefficient[k + 2]! * x2 + coefficient[k + 3]! * x3 +
-        coefficient[k + 4]! * x4 + coefficient[k + 5]! * x5 + coefficient[k + 6]! * x6 + coefficient[k + 7]! * x7 +
-        coefficient[k + 8]! * x8 + coefficient[k + 9]! * x9 + coefficient[k + 10]! * x10 + coefficient[k + 11]! * x11;
-      if (bass !== null) {
-        const need = missing[k + bassInterval]!;
-        cost += t.bass[k + bassInterval]! * bassCertainty + shareCost;
-        if (need > 0) {
-          cost -= need * bassGain;
-          // Third, fifth and root are ordinary basses; a colour tone found only there is weak proof of itself.
-          if (t.bass[k + bassInterval]! >= p.bass.seventh) cost += p.bass.colourOnlyInBass * bassGain;
-        } else {
-          cost += p.bass.foreignDoubled * bassUpper;
-        }
-      }
-      if (q === ALT && (Math.max(x1, x3) < 0.4 || Math.max(x6, x8) < 0.4)) cost += p.altWithoutAlterations;
-      const state = root * Q + q;
-      cost *= evidenceWeight;
-      if (sketch) cost -= (sketch.totals[sketchTo + state]! - sketch.totals[sketchFrom + state]!) * sketch.weight;
-      out[state] = cost;
+    // Most pitch classes are silent, so only the rows of the others are added up, four at a time.
+    let sounding = 0;
+    for (let i = 0; i < 12; i++) {
+      const x = heard[root + i < 12 ? root + i : root + i - 12]!;
+      if (x === 0) continue;
+      rows[sounding] = i * Q;
+      loudness[sounding++] = x;
     }
+    for (let i = sounding; i < 12; i++) rows[i] = loudness[i] = 0;
+    const isAltered =
+      Math.max(heard[(root + 1) % 12]!, heard[(root + 3) % 12]!) >= 0.4 && Math.max(heard[(root + 6) % 12]!, heard[(root + 8) % 12]!) >= 0.4;
+    const alt = isAltered ? 0 : p.altWithoutAlterations;
+    // Without a bass its gain, certainty and share are all 0, so its terms add nothing.
+    const interval = bass === null ? 0 : ((bass - root + 12) % 12) * Q;
+    const first = root * Q;
+    let sums = silent;
+    let from = 0;
+    for (let r = 0; r === 0 || r < sounding; r += 4) {
+      const a = rows[r]!, b = rows[r + 1]!, c = rows[r + 2]!, d = rows[r + 3]!;
+      const w = loudness[r]!, x = loudness[r + 1]!, y = loudness[r + 2]!, z = loudness[r + 3]!;
+      if (r + 4 < sounding) {
+        for (let q = 0; q < Q; q++) {
+          out[first + q] = sums[from + q]! + coefficient[a + q]! * w + coefficient[b + q]! * x + coefficient[c + q]! * y + coefficient[d + q]! * z;
+        }
+        sums = out;
+        from = first;
+        continue;
+      }
+      for (let q = 0; q < Q; q++) {
+        const at = interval + q;
+        const cost =
+          sums[from + q]! + coefficient[a + q]! * w + coefficient[b + q]! * x + coefficient[c + q]! * y + coefficient[d + q]! * z +
+          (relation[at]! * bassCertainty + shareCost) - missing[at]! * bassGain + colour[at]! * bassGain + foreign[at]! * bassUpper;
+        out[first + q] = (q === ALT ? cost + alt : cost) * evidenceWeight;
+      }
+    }
+    if (!sketch) continue;
+    for (let s = first; s < first + Q; s++) out[s]! -= (sketch.totals[sketchTo + s]! - sketch.totals[sketchFrom + s]!) * sketch.weight;
   }
 }
 
@@ -169,7 +192,8 @@ export function priorCosts(key: Key | null, p: NamingParams): Float64Array {
   let table = tables.get(id);
   if (table) return table;
   const { prior } = templatesFor(p);
-  table = Float64Array.from({ length: STATES }, (_, state) => prior[state % Q]!);
+  // One entry more than there are states: "no chord" costs nothing by itself.
+  table = Float64Array.from({ length: STATES + 1 }, (_, state) => (state < STATES ? prior[state % Q]! : 0));
   tables.set(id, table);
   if (!key) return table;
   const scale = new Set(key.mode === "major" ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10, 11]);
@@ -187,6 +211,8 @@ export function priorCosts(key: Key | null, p: NamingParams): Float64Array {
 
 const chordMask = (root: number, quality: Quality) =>
   quality.intervals.reduce((mask, i) => mask | (1 << ((root + i) % 12)), 0);
+
+const stateMasks = Int32Array.from({ length: STATES }, (_, state) => chordMask(Math.floor(state / Q), QUALITIES[state % Q]!));
 
 const standardMasks = Array.from({ length: STATES }, (_, state) =>
   chordMask(Math.floor(state / Q), getQuality(QUALITIES[state % Q]!.standard)),
@@ -269,31 +295,90 @@ export interface Candidate {
   score: number;
 }
 
+interface CostSet {
+  costs: Float64Array;
+  bass: number | null;
+}
+
 /**
  * Turns costs into ranked candidates with scores that add up to at most 1. A
  * reading with exactly the same notes as the winner always gets a place:
  * C6 and Am7/C are one sound with two names, and the player should see both.
+ * With a `pool`, the first `limit` readings are followed by the others on the
+ * winner's notes that are among the first `pool`.
  */
-export function rankCandidates(
-  sets: { costs: Float64Array; bass: number | null }[],
-  limit: number,
-  p: NamingParams,
-): Candidate[] {
-  const all: { chord: Chord; cost: number }[] = [];
-  for (const { costs, bass } of sets) {
-    for (let state = 0; state < STATES; state++) all.push({ chord: chordOfState(state, bass), cost: costs[state]! });
+export function rankCandidates(sets: CostSet[], limit: number, p: NamingParams, pool = limit): Candidate[] {
+  // Readings are numbered set by set. Of two that cost the same, the first one stays ahead.
+  const places = Math.min(limit, sets.length * STATES);
+  const top = new Int32Array(places);
+  const topCosts = new Float64Array(places);
+  let filled = 0;
+  let bar = Infinity;
+  for (let set = 0; set < sets.length; set++) {
+    const { costs } = sets[set]!;
+    for (let state = 0; state < STATES; state++) {
+      const cost = costs[state]!;
+      if (cost >= bar) continue;
+      let at = filled < places ? filled++ : places - 1;
+      for (; at > 0 && topCosts[at - 1]! > cost; at--) {
+        topCosts[at] = topCosts[at - 1]!;
+        top[at] = top[at - 1]!;
+      }
+      topCosts[at] = cost;
+      top[at] = set * STATES + state;
+      if (filled === places) bar = topCosts[places - 1]!;
+    }
   }
-  all.sort((a, b) => a.cost - b.cost);
-  const best = all[0]!;
+  const least = topCosts[0]!;
+  const { sharpness } = p;
   let total = 0;
-  for (const c of all) total += Math.exp(-p.sharpness * (c.cost - best.cost));
-  const top = all.slice(0, limit);
-  if (limit > 1) {
-    const mask = soundingMask(best.chord);
-    const twin = all.find((c) => c !== best && c.chord.root !== best.chord.root && soundingMask(c.chord) === mask);
-    if (twin && !top.includes(twin) && twin.cost - best.cost < 4) top[limit - 1] = twin;
+  for (let set = 0; set < sets.length; set++) {
+    const { costs } = sets[set]!;
+    for (let state = 0; state < STATES; state++) total += Math.exp(-sharpness * (costs[state]! - least));
   }
-  return top.map((c) => ({ chord: c.chord, score: Math.exp(-p.sharpness * (c.cost - best.cost)) / total }));
+  const costOf = (reading: number) => sets[Math.floor(reading / STATES)]!.costs[reading % STATES]!;
+  const rootOf = (reading: number) => Math.floor((reading % STATES) / Q);
+  let ranked = Array.from(top, (reading, place) => ({ reading, place }));
+  if (limit > 1) {
+    const same = onSameNotes(sets, top[0]!).sort((x, y) => costOf(x) - costOf(y) || x - y);
+    for (const reading of same) {
+      if (top.includes(reading)) continue;
+      const place = placeOf(sets, reading, costOf(reading));
+      if (place < pool) ranked.push({ reading, place });
+    }
+    const twin = same.find((reading) => rootOf(reading) !== rootOf(top[0]!));
+    if (twin !== undefined && costOf(twin) - least < 4 && !ranked.some((r) => r.reading === twin)) {
+      ranked = [...ranked.filter((r) => r.place !== pool - 1), { reading: twin, place: pool - 1 }];
+    }
+  }
+  return ranked.map(({ reading }) => ({
+    chord: chordOfState(reading % STATES, sets[Math.floor(reading / STATES)]!.bass),
+    score: Math.exp(-sharpness * (costOf(reading) - least)) / total,
+  }));
+}
+
+/** Every reading with exactly the notes of this one, itself included. */
+function onSameNotes(sets: CostSet[], reading: number): number[] {
+  const maskOf = (state: number, bass: number | null) => stateMasks[state]! | (1 << (bass ?? Math.floor(state / Q)));
+  const mask = maskOf(reading % STATES, sets[Math.floor(reading / STATES)]!.bass);
+  const found: number[] = [];
+  for (let set = 0; set < sets.length; set++) {
+    const { bass } = sets[set]!;
+    for (let state = 0; state < STATES; state++) if (maskOf(state, bass) === mask) found.push(set * STATES + state);
+  }
+  return found;
+}
+
+/** How many readings come before this one. */
+function placeOf(sets: CostSet[], reading: number, cost: number): number {
+  let ahead = 0;
+  for (let set = 0; set < sets.length; set++) {
+    const { costs } = sets[set]!;
+    for (let state = 0; state < STATES; state++) {
+      if (costs[state]! < cost || (costs[state] === cost && set * STATES + state < reading)) ahead++;
+    }
+  }
+  return ahead;
 }
 
 /** Ranked readings of a set of notes, best first. Returns "no chord" when nothing sounds. */

@@ -41,6 +41,10 @@ def test_no_beats_at_all():
     assert m["beats"] == [] and m["tempoBpm"] == 0
 
 
+def test_a_few_uneven_beats_still_have_a_tempo():
+    assert rhythm.tempo(np.array([1.0, 1.4, 3.0])) == 60
+
+
 def test_tempo_is_finer_than_the_20_ms_grid():
     beats = np.round(np.arange(100) * 60 / 131 * 50) / 50
     assert rhythm.tempo(beats) == pytest.approx(131, abs=0.3)

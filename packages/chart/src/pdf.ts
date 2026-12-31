@@ -1,17 +1,23 @@
 import { rgb, type PDFPage, type RGB } from "pdf-lib";
 import type { ChordLabel } from "./names.ts";
-import { Pen } from "./pdf-pen.ts";
+import { Pen, type DrawText } from "./pdf-pen.ts";
 import { buildSheet, type ExportOptions, type SheetBar } from "./sheet.ts";
 import type { Chart } from "./view.ts";
 
 export interface PdfOptions extends ExportOptions {
   /** Default "a4". */
   paper?: "a4" | "letter";
+  /**
+   * Draws a piece of the title or of a section name that the fonts of the PDF
+   * cannot write, such as Chinese or emoji. Only asked for such pieces. Without
+   * it, or when it gives null, they are printed as empty boxes.
+   */
+  drawText?: DrawText;
 }
 
 export interface PdfFile {
   bytes: Uint8Array;
-  /** Letters of the title or section names that could not be printed, such as Chinese or emoji. Usually empty. */
+  /** Letters of the title or section names that were printed as empty boxes. Usually empty. */
   missingLetters: string[];
 }
 
@@ -24,8 +30,12 @@ const SMALLEST = 0.75;
 const GAP = 6;
 const BARS_PER_LINE = 4;
 const BOX = 34;
-/** Room between lines of bars, for bar numbers and key names. */
+/** Room between lines of bars, for bar numbers and key names. It shrinks to the second one to save a page that would hold a single line. */
 const LINE_GAP = 16;
+const TIGHT_GAP = 11;
+const LABEL = 22;
+const GROUP_GAP = 6;
+const TITLE = 22;
 const PAD = 7;
 
 /** A chord name with the sizes and heights of its pieces, as multiples of the chord size. */
@@ -39,6 +49,45 @@ function pieces(label: ChordLabel): { text: string; size: number; lift: number; 
   ].filter((p) => p.text);
 }
 
+/** One line of bars. */
+interface Row {
+  /** The section name above it, or null. */
+  label: string | null;
+  bars: SheetBar[];
+  /** Bars that would fill the line. */
+  perLine: number;
+  endsGroup: boolean;
+}
+
+type RowSize = Pick<Row, "label" | "endsGroup">;
+
+/** Which row starts each page, given the room on the first page and on the others. */
+function paginate(rows: readonly RowSize[], gap: number, firstRoom: number, room: number): number[] {
+  const starts = [0];
+  let left = firstRoom;
+  rows.forEach((row, i) => {
+    const height = (row.label ? LABEL : 0) + gap + BOX;
+    if (height > left && i > starts.at(-1)!) {
+      starts.push(i);
+      left = room;
+    }
+    left -= height + (row.endsGroup ? GROUP_GAP : 0);
+  });
+  return starts;
+}
+
+/** Pages without a last one that holds a single line: the lines move closer together, or one more goes along. */
+export function layPages(rows: readonly RowSize[], firstRoom: number, room: number): { gap: number; starts: number[] } {
+  const starts = paginate(rows, LINE_GAP, firstRoom, room);
+  if (starts.length === 1 || starts.at(-1)! < rows.length - 1) return { gap: LINE_GAP, starts };
+  for (let gap = LINE_GAP - 1; gap >= TIGHT_GAP; gap--) {
+    const closer = paginate(rows, gap, firstRoom, room);
+    if (closer.length < starts.length) return { gap, starts: closer };
+  }
+  if (starts.at(-1)! - starts.at(-2)! > 2) starts[starts.length - 1]!--;
+  return { gap: LINE_GAP, starts };
+}
+
 /**
  * The chart as a printable page: bars in a grid by section, with a dot for
  * every beat. A grey name is a chord held over from the bar before.
@@ -50,7 +99,7 @@ export async function drawPdf(chart: Chart, options: PdfOptions): Promise<PdfFil
   const fern = rgb(0.18, 0.435, 0.29);
 
   const sheet = buildSheet(chart, options);
-  const pen = await Pen.create();
+  const pen = await Pen.create(options.drawText);
   const { doc } = pen;
   doc.setTitle(sheet.title);
   doc.setCreator("Fern Chord");
@@ -64,7 +113,11 @@ export async function drawPdf(chart: Chart, options: PdfOptions): Promise<PdfFil
 
   // --- Heading ---
   y -= 20;
-  pen.write(page, pen.fit(sheet.title, content, 22, "bold"), MARGIN, y, 22, ink, "bold");
+  const title = await pen.wrap(sheet.title, content, 2, TITLE, ink, "bold");
+  title.forEach((text, i) => {
+    if (i > 0) y -= 26;
+    pen.write(page, text, MARGIN, y, TITLE, ink, "bold");
+  });
   y -= 18;
   let x = MARGIN;
   for (const fact of sheet.facts) {
@@ -133,45 +186,51 @@ export async function drawPdf(chart: Chart, options: PdfOptions): Promise<PdfFil
     if (key) pen.write(page, `Key ${sheet.keyName(key)}`, left + 16, top + 4, 8, fern, "bold");
   };
 
-  for (const group of sheet.groups) {
+  const rows: Row[] = [];
+  for (const { label, bars } of sheet.groups) {
     let i = 0;
-    while (i < group.bars.length) {
-      let count = Math.min(BARS_PER_LINE, group.bars.length - i);
+    while (i < bars.length) {
+      let count = Math.min(BARS_PER_LINE, bars.length - i);
       let perLine = BARS_PER_LINE;
-      while (perLine > 1 && group.bars.slice(i, i + count).some((bar) => scaleOf(bar, content / perLine) < SMALLEST)) {
+      while (perLine > 1 && bars.slice(i, i + count).some((bar) => scaleOf(bar, content / perLine) < SMALLEST)) {
         perLine--;
         count = Math.min(perLine, count);
       }
-      const row = group.bars.slice(i, i + count);
-      const heading = i === 0 && group.label ? 22 : 0;
-      if (y - heading - LINE_GAP - BOX < MARGIN + 14) {
-        page = doc.addPage([pageWidth, pageHeight]);
-        y = pageHeight - MARGIN;
-      }
-      if (heading) {
-        y -= heading;
-        pen.write(page, pen.fit(group.label!, content, 12, "bold"), MARGIN, y, 12, fern, "bold");
-      }
-      y -= LINE_GAP;
-      const width = content / perLine;
-      if (row[0]!.bar.number > 0) pen.write(page, String(row[0]!.bar.number), MARGIN, y + 4, 7, quiet);
-      row.forEach((bar, k) => drawBar(bar, MARGIN + k * width, width, y, scaleOf(bar, width)));
-      const end = MARGIN + row.length * width;
-      page.drawLine({ start: { x: end, y }, end: { x: end, y: y - BOX }, thickness: 1, color: ink });
-      page.drawLine({ start: { x: MARGIN, y: y - BOX }, end: { x: end, y: y - BOX }, thickness: 0.5, color: line });
-      page.drawLine({ start: { x: MARGIN, y }, end: { x: end, y }, thickness: 0.5, color: line });
-      y -= BOX;
+      rows.push({ label: i === 0 ? label : null, bars: bars.slice(i, i + count), perLine, endsGroup: i + count >= bars.length });
       i += count;
     }
-    y -= 6;
+  }
+
+  const floor = MARGIN + 14;
+  const { gap, starts } = layPages(rows, y - floor, pageHeight - MARGIN - floor);
+  for (const [index, row] of rows.entries()) {
+    if (index > 0 && starts.includes(index)) {
+      page = doc.addPage([pageWidth, pageHeight]);
+      y = pageHeight - MARGIN;
+    }
+    if (row.label) {
+      y -= LABEL;
+      const [label = ""] = await pen.wrap(row.label, content, 1, 12, fern, "bold");
+      pen.write(page, label, MARGIN, y, 12, fern, "bold");
+    }
+    y -= gap;
+    const width = content / row.perLine;
+    if (row.bars[0]!.bar.number > 0) pen.write(page, String(row.bars[0]!.bar.number), MARGIN, y + 4, 7, quiet);
+    row.bars.forEach((bar, k) => drawBar(bar, MARGIN + k * width, width, y, scaleOf(bar, width)));
+    const end = MARGIN + row.bars.length * width;
+    page.drawLine({ start: { x: end, y }, end: { x: end, y: y - BOX }, thickness: 1, color: ink });
+    page.drawLine({ start: { x: MARGIN, y: y - BOX }, end: { x: end, y: y - BOX }, thickness: 0.5, color: line });
+    page.drawLine({ start: { x: MARGIN, y }, end: { x: end, y }, thickness: 0.5, color: line });
+    y -= BOX + (row.endsGroup ? GROUP_GAP : 0);
   }
 
   const pages = doc.getPages();
+  const [footer = ""] = pages.length > 1 ? await pen.wrap(sheet.title, content - 80, 1, 8, quiet, "bold") : [];
   pages.forEach((p, i) => {
     const text = `Page ${i + 1} of ${pages.length}`;
     pen.write(p, text, pageWidth - MARGIN - pen.width(text, 8), MARGIN - 18, 8, quiet);
     if (i === 0 && sheet.groups.some((g) => g.bars.some((b) => b.cells[0]?.held))) pen.write(p, "Grey: held from the bar before", MARGIN, MARGIN - 18, 8, quiet);
-    if (i > 0) pen.write(p, pen.fit(sheet.title, content - 80, 8, "bold"), MARGIN, MARGIN - 18, 8, quiet, "bold");
+    if (i > 0) pen.write(p, footer, MARGIN, MARGIN - 18, 8, quiet, "bold");
   });
   return { bytes: await doc.save(), missingLetters: [...pen.missing] };
 }

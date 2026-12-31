@@ -114,6 +114,8 @@ export interface KeyRegion {
   end: number;
   tonic: number;
   mode: "major" | "minor";
+  /** Which name to use where a key has two: F sharp or G flat major, D sharp or E flat minor. Absent means the usual one. */
+  spelling?: "sharp" | "flat";
 }
 
 export interface DerivedChart {

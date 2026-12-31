@@ -3,6 +3,7 @@ import { runningTotals, type Grid } from "./grid.ts";
 import { parseHarte } from "./harte.ts";
 import { agreement, soundingMask, STATES } from "./naming.ts";
 import type { TheoryParams } from "./params.ts";
+import type { Timeline } from "./timeline.ts";
 
 export interface SketchTrack {
   start: number;
@@ -54,11 +55,11 @@ export function sketchTotals(tracks: SketchTrack[][], grid: Grid, params: Theory
   };
 }
 
-export function sketchedDuring(tracks: SketchTrack[][], start: number, end: number): (Chord | null)[] {
+export function sketchedDuring(tracks: readonly Timeline<SketchTrack>[], start: number, end: number): (Chord | null)[] {
   return tracks.flatMap((track) => {
     let best: SketchTrack | null = null;
     let most = 0;
-    for (const s of track) {
+    for (const s of track.around(start, end)) {
       const shared = Math.min(end, s.end) - Math.max(start, s.start);
       if (shared > most) {
         most = shared;

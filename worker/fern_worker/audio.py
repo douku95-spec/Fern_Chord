@@ -15,6 +15,14 @@ ANALYSIS_RATE = 22050
 MAX_SECONDS = 20 * 60
 MAX_BYTES = 350 * 1000 * 1000
 MIN_SECONDS = 0.5
+# Recorders that do not know the length yet write 0 or one of the highest values as the data size.
+UNKNOWN_WAV_SIZE = 0x7FFF0000
+# Full scale is 1. Float files may go over it, but not a thousand times.
+MAX_PEAK = 1000.0
+SILENT_PEAK = 1e-4
+# Below this the beat model misses beats: 20 dB down, a dev song fell from an F1 of 1.00 to 0.88.
+QUIET_PEAK = 0.25
+LIFTED_PEAK = 0.8
 # An MP3 frame is about 26 ms, so 38 a second.
 MP3_FRAMES_PER_SECOND = 44100 / 1152
 
@@ -75,7 +83,8 @@ def _input_args(path: Path) -> list[str]:
 
 @dataclass
 class Facts:
-    """What the file says about itself. `seconds` is None when it is only an estimate."""
+    """What the file says about itself. `seconds` is None when it does not say its length. It may
+    promise more than is there, so it never decides whether a song is too long."""
 
     seconds: float | None
     mono: bool
@@ -84,15 +93,12 @@ class Facts:
 def _wav_seconds(path: Path) -> float | None:
     """The length a WAV header promises. FFmpeg gives the length that is there."""
     with open(path, "rb") as f:
-        if f.read(4) != b"RIFF":
-            return None
         f.seek(12)
         rate = 0
         while len(head := f.read(8)) == 8:
             size = int.from_bytes(head[4:], "little")
             if head[:4] == b"data":
-                # Programs that stream a WAV leave the size at zero or at its highest value.
-                return size / rate if rate and 0 < size < 0xFFFFFF00 else None
+                return size / rate if rate and 0 < size < UNKNOWN_WAV_SIZE else None
             if head[:4] == b"fmt ":
                 rate = int.from_bytes(f.read(size)[8:12], "little")
                 size = 0
@@ -111,6 +117,13 @@ def _refuse_other_formats(path: Path) -> None:
     familiar = head[:4] in (b"RIFF", b"RF64") or head[:3] == b"ID3" or (head[:1] == b"\xff" and head[1:2] >= b"\xe0")
     if not familiar and path.suffix.lower() not in (".mp3", ".wav"):
         raise InputError(f"{path.suffix or 'This file type'} is not supported. Use an MP3 or WAV file.", "unsupported")
+
+
+def _seconds_there(path: Path) -> float:
+    """The length of the data that is in the file. Reads it without decoding, which takes a moment."""
+    log = _ffmpeg([*_input_args(path), "-map", "0:a:0", "-c", "copy", "-f", "null", "-"]).stderr
+    times = re.findall(r"time=(\d+):(\d+):([\d.]+)", log)
+    return int(times[-1][0]) * 3600 + int(times[-1][1]) * 60 + float(times[-1][2]) if times else 0.0
 
 
 def _too_long(seconds: float) -> InputError:
@@ -134,24 +147,49 @@ def check(path: Path) -> Facts:
     if "Audio:" not in info:
         raise InputError("The file is damaged, or it is not an MP3 or WAV file. Export it again or try another copy.")
 
-    stated = None
     m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", info)
-    if m and "Estimating duration" not in info:
-        stated = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
-        if stated > MAX_SECONDS + 1:
-            raise _too_long(stated)
-    stated = _wav_seconds(path) or stated
+    stated = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else None
+    if stated and stated > MAX_SECONDS + 1 and (there := _seconds_there(path)) > MAX_SECONDS + 1:
+        raise _too_long(there)
+    with open(path, "rb") as f:
+        is_wav = f.read(4) == b"RIFF"
+    if is_wav:
+        stated = _wav_seconds(path)
+    elif "Estimating duration" in info:
+        stated = None
 
     # A short trial decode catches random bytes that happen to look like MP3 frames.
     trial = _ffmpeg(["-v", "repeat+error", "-t", "10", *_input_args(path), "-map", "0:a:0", "-f", "null", "-"])
     seconds = min(10.0, stated or 10.0)
     if trial.returncode != 0 or _error_count(trial.stderr) > 0.2 * seconds * MP3_FRAMES_PER_SECOND:
         raise InputError(DAMAGED)
+    if re.search(r"Audio: pcm_f(32|64)", info):
+        import soundfile as sf
+
+        # Only float files can hold invalid samples. They are looked for here, so that a bad file
+        # does not wait in the queue first.
+        try:
+            _peak(path)
+        except sf.LibsndfileError:
+            pass  # FFmpeg reads more kinds of WAV; decode() looks again.
     return Facts(stated, bool(re.search(r"Audio:.* Hz, (mono|1 channels)", info)))
 
 
 def _error_count(stderr: str) -> int:
     return sum(1 for line in stderr.splitlines() if line.strip())
+
+
+def _peak(path: Path) -> float:
+    """The loudest sample. Refuses a file with samples that are not numbers or absurdly large."""
+    import numpy as np
+    import soundfile as sf
+
+    peak = np.float32(0)
+    for block in sf.blocks(str(path), blocksize=SAMPLE_RATE * 30, dtype="float32"):
+        peak = np.maximum(peak, np.abs(block).max())
+    if not peak <= MAX_PEAK:  # NaN is not
+        raise InputError("The file is damaged: part of it is not valid sound. Export it again or try another copy.")
+    return float(peak)
 
 
 def decode(path: Path, out: Path, progress=lambda fraction: None) -> Decoded:
@@ -179,15 +217,13 @@ def decode(path: Path, out: Path, progress=lambda fraction: None) -> Decoded:
     if seconds < MIN_SECONDS:
         raise InputError("The file holds less than half a second of sound. Export it again or try another copy.")
 
-    warnings = []
+    peak = _peak(out)
+    warnings = ["The file is silent, so there are no chords to show."] if peak < SILENT_PEAK else []
     errors = _error_count(run.stderr)
     if errors > 0.2 * seconds * MP3_FRAMES_PER_SECOND:
         raise InputError(DAMAGED)
-    cut = f"The file is cut short: it holds {seconds:.0f} of {stated:.0f} seconds." if stated else ""
-    if stated and seconds < 0.5 * stated:
-        raise InputError(cut + " Export it again or try another copy.")
     if stated and seconds < 0.98 * stated - 0.1:
-        warnings.append(cut)
+        warnings.append(f"The file is cut short: it holds {seconds:.0f} of {stated:.0f} seconds.")
     elif errors:
         warnings.append(f"The file is damaged in {errors} places; those spots may be silent.")
     return Decoded(out, seconds, warnings)
@@ -199,6 +235,14 @@ def load_mono(path: Path):
 
     y, _ = librosa.load(str(path), sr=ANALYSIS_RATE, mono=True)
     return y
+
+
+def lifted(y):
+    """A quiet recording at the level the beat and chord models know. Other songs stay as they are."""
+    import numpy as np
+
+    peak = float(np.abs(y).max(initial=0))
+    return y * np.float32(LIFTED_PEAK / peak) if SILENT_PEAK <= peak < QUIET_PEAK else y
 
 
 def tuning_cents(y) -> float:

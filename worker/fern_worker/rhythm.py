@@ -65,4 +65,5 @@ def tempo(beats: np.ndarray) -> float:
     gaps = np.diff(beats)
     middle = np.median(gaps)
     typical = gaps[np.abs(gaps - middle) < 0.15 * middle]
-    return round(60 / float(typical.mean()), 2)
+    # Between a few uneven beats, none need be close to the middle.
+    return round(60 / float(typical.mean() if len(typical) else middle), 2)

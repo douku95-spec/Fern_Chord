@@ -1,0 +1,431 @@
+/* The page itself does not scroll: each area does, so the player never lies over anything. */
+.workspace {
+  position: relative;
+  display: grid;
+  grid-template:
+    "main side" minmax(0, 1fr)
+    "player player" auto / minmax(0, 1fr) 21.5rem;
+  height: calc(100dvh - var(--rail-block, 0px));
+}
+
+.main {
+  grid-area: main;
+  container: main / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.side {
+  grid-area: side;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: var(--border-hair);
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-half) var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+}
+
+.names {
+  min-width: 0;
+}
+
+.title {
+  font: var(--type-title);
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-bottom: 0.125rem;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin-top: var(--space-half);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+.meta [data-changed] {
+  color: var(--warm);
+  font-weight: 600;
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-3) var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  font: var(--type-small);
+}
+
+.strip p {
+  flex: 1;
+  min-width: 0;
+}
+
+.strip button {
+  flex: none;
+}
+
+.strip[data-tone="problem"] {
+  border-left: 3px solid var(--warm);
+  border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
+}
+
+.strip[data-choices] {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.strip[data-choices] p {
+  flex: 1 1 100%;
+}
+
+.strip small {
+  display: block;
+  margin-top: var(--space-half);
+  color: var(--text-muted);
+}
+
+.stripFrond {
+  flex: none;
+  width: 2rem;
+  height: 2.25rem;
+  color: var(--primary);
+}
+
+.tools {
+  --stop-width: 5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: 0 var(--space-3) var(--space-1);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  margin-left: auto;
+}
+
+.modes {
+  display: flex;
+  margin: 0;
+  min-width: 0;
+  padding: 2px;
+  border: var(--border-control);
+  border-radius: var(--radius-leaf-sm);
+}
+
+.modes label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.125rem;
+  padding: 0 0.625rem;
+  border-radius: 6px 1px 6px 1px;
+  font: var(--type-label);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.modes input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.modes label:hover {
+  color: var(--text);
+}
+
+.modes label:has(input:checked) {
+  background: var(--primary-soft);
+  color: var(--text);
+}
+
+.modes label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: var(--target);
+  font: var(--type-label);
+  text-align: left;
+}
+
+.switch i {
+  position: relative;
+  flex: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-round);
+  transition: background-color var(--motion-quick), border-color var(--motion-quick);
+}
+
+.switch i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--line-strong);
+  transition: transform var(--motion-quick) var(--ease-grow), background-color var(--motion-quick);
+}
+
+.switch[aria-checked="true"] i {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.switch[aria-checked="true"] i::after {
+  background: var(--on-primary);
+  transform: translateX(1rem);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-1) var(--space-3) var(--space-2);
+}
+
+.zoom {
+  display: flex;
+  margin-left: auto;
+}
+
+.actions [aria-disabled="true"],
+.zoom [aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.notice {
+  position: absolute;
+  z-index: 8;
+  bottom: 6.5rem;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.75rem var(--space-2);
+  border-radius: var(--radius-panel);
+  background: var(--text);
+  color: var(--bg);
+  font: var(--type-label);
+  transform: translateX(-50%);
+  box-shadow: var(--shadow);
+}
+
+.notice[data-tone="problem"] {
+  border-left: 4px solid var(--warm);
+  border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
+}
+
+@media (max-width: 1199px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+  }
+}
+
+/* Words give way to their icons where that saves a whole line above the chart. Simple has fewer controls, so it keeps them longer. */
+@media (min-width: 720px) {
+  @container main (max-width: 60rem) {
+    .workspace:not([data-detail="simple"]) .word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  @container main (max-width: 54rem) {
+    .workspace .tools .modeWord,
+    .workspace .tools .word:not([data-detail="simple"] .mainStep) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .tools {
+      --stop-width: 3.875rem;
+      --frond-width: 2.25rem;
+      column-gap: var(--space-1);
+      padding-inline: var(--space-2);
+    }
+
+    [data-detail="simple"] .tools {
+      --stop-width: 4.5rem;
+    }
+
+    .top,
+    .foot {
+      padding-inline: var(--space-2);
+    }
+
+    .actions > button {
+      justify-content: center;
+      min-width: var(--target);
+    }
+
+    .switch {
+      gap: 0.375rem;
+    }
+  }
+}
+
+/* Too narrow for a panel beside the chart: the chosen chord gets a line, and the panel becomes a sheet. */
+@media (max-width: 959px) {
+  .workspace {
+    grid-template:
+      "main" minmax(0, 1fr)
+      "strip" auto
+      "player" auto / minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 719px) {
+  .top,
+  .tools,
+  .foot {
+    padding-inline: var(--space-2);
+  }
+
+  .top {
+    flex-wrap: wrap;
+    padding-block: var(--space-1) 0;
+  }
+
+  .names {
+    flex: 1 1 100%;
+  }
+
+  .title {
+    font-size: 1.375rem;
+  }
+
+  .meta {
+    margin-top: 0;
+  }
+
+  .strip {
+    margin-inline: var(--space-2);
+  }
+
+  .tools {
+    gap: var(--space-1);
+  }
+
+  .tools > [data-coach="depth"] {
+    flex: 1 1 100%;
+  }
+
+  .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .actions > button {
+    justify-content: center;
+    min-width: 2.75rem;
+  }
+
+  .modes label {
+    min-height: 2.75rem;
+  }
+
+  .switch {
+    min-height: 2.75rem;
+  }
+}
+
+/* A phone on its side, or the page at 400%: there is no height to divide, so the page scrolls as one. */
+@media (max-height: 559px), (max-width: 719px) and (max-height: 699px) {
+  .workspace {
+    height: auto;
+    min-height: calc(100dvh - var(--rail-block, 0px));
+  }
+
+  .view,
+  .side {
+    overflow-y: visible;
+  }
+}
+
+/* A laptop at 200%: what is above the chart takes two short lines, so the first chords are in view. */
+@media (min-width: 720px) and (max-height: 559px) {
+  .top {
+    padding-block: var(--space-half) 0;
+  }
+
+  .names {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .title {
+    font-size: 1.25rem;
+  }
+
+  .meta {
+    flex: 1 9999 auto;
+    margin-top: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .switch[aria-checked="true"] i {
+    background: Highlight;
+  }
+
+  .modes label:has(input:checked) {
+    outline: 2px solid Highlight;
+  }
+}

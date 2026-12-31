@@ -5,6 +5,7 @@ import path from "node:path";
 import type { TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { JobState, ProjectMeta, UserError } from "../../../../contracts/project.ts";
+import * as analyse from "../../app/api/projects/[id]/analyse/route.ts";
 import * as edits from "../../app/api/projects/[id]/edits/route.ts";
 import * as events from "../../app/api/projects/[id]/events/route.ts";
 import * as evidence from "../../app/api/projects/[id]/evidence/route.ts";
@@ -25,6 +26,7 @@ const ROUTES: [RegExp, Partial<Record<string, unknown>>][] = [
   [/^\/api\/projects$/, projects],
   [/^\/api\/projects\/(?<id>[^/]+)$/, project],
   [/^\/api\/projects\/(?<id>[^/]+)\/retry$/, retry],
+  [/^\/api\/projects\/(?<id>[^/]+)\/analyse$/, analyse],
   [/^\/api\/projects\/(?<id>[^/]+)\/events$/, events],
   [/^\/api\/projects\/(?<id>[^/]+)\/evidence$/, evidence],
   [/^\/api\/projects\/(?<id>[^/]+)\/edits$/, edits],
@@ -36,13 +38,14 @@ const ROUTES: [RegExp, Partial<Record<string, unknown>>][] = [
 type Init = Omit<RequestInit, "headers"> & { headers?: Record<string, string> };
 
 /** Calls the real route handler the way Next does, with decoded parameters. */
-export async function call(method: string, url: string, init: Init = {}): Promise<Response> {
+export async function call(method: string, address: string, init: Init = {}): Promise<Response> {
+  const [url = "", query = ""] = address.split("?");
   for (const [pattern, module] of ROUTES) {
     const match = pattern.exec(url);
     if (!match) continue;
     const params = Object.fromEntries(Object.entries(match.groups ?? {}).map(([k, v]) => [k, decodeURIComponent(v)]));
     const headers = { host: "127.0.0.1:3000", ...init.headers };
-    const request = new Request("http://127.0.0.1:3000/", { ...init, method, headers, ...(init.body ? { duplex: "half" } : {}) } as RequestInit);
+    const request = new Request(`http://127.0.0.1:3000/?${query}`, { ...init, method, headers, ...(init.body ? { duplex: "half" } : {}) } as RequestInit);
     return (module[method] as Handler)(request, { params: Promise.resolve(params as never) });
   }
   throw new Error(`No route for ${url}`);
@@ -184,7 +187,7 @@ export const untilStage = (id: string, ...stages: JobState["stage"][]) =>
   until(`${stages.join(" or ")} on ${id}`, async () => {
     const meta = await get(id);
     if (stages.includes(meta.job.stage)) return meta;
-    assert.notEqual(meta.job.stage, "failed", JSON.stringify(meta.job.error));
+    assert.ok(!["failed", "done"].includes(meta.job.stage), `It is ${meta.job.stage} already. ${JSON.stringify(meta.job.error)}`);
     return null;
   });
 
