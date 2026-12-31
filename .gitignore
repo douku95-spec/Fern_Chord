@@ -21,3 +21,4 @@ next-env.d.ts
 .pytest_cache/
 test-results/
 benchmark/results/experiments/
+.open-next
